@@ -143,3 +143,10 @@ bun run qtoc:sync
 - 大小：163,079,168 字节；SHA256：`30108a661f7f0d7bfaa2b7a50ef4613bade49d1d17ee4a8717974c8514cd8fc3`。
 - `qtoc:trim` 无变更；类型检查 18/18；lint 无错误。隔离系统临时目录与随机端口冒烟：版本正确、健康接口 200、无凭据 401、14 个工具中包含 `question`、SSE `server.connected`、stderr 空，全部通过。首次在仓库内的临时项目读到了父级 V2 开发工具，改用仓库外临时目录后通过；未修改运行时行为。
 - 仅本地验收，不创建或移动发行标签，不推送源码、记录或发布物，不运行远端 CI。本次将当前 GitHub 远端及三条维护线的顶层约束同步到本分支。
+
+## 2026-11-25 Windows x64 本机发布
+
+- 内核 1.19.6；构建源提交 `926fe2fd73450039c9188d9061de7ef2aa582a35`，官方上游 `c618499abc63a8f3006ab640c698e45b1e77ccf8`。最新 v1 已包含于当前分支，重新构建并保留 V1 headless 补丁。
+- `qtoc_core-1.19.6-windows-x64.exe`（164845056 B），SHA256：`348c9258b96d7335c874ba30e22540ecbb19c4b1c179187b7320e63ba1d7d43a`；稳定文件 `qtoc_core.exe`、两份校验侧车及 `build.json` 已同步到主工作区 `artifacts/qtoc/`。
+- 验证：typecheck: 18/18；lint: PASS；smoke: version / health 200 / unauthenticated 401 / question in 14 tool IDs / SSE server.connected / empty stderr。全部使用隔离目录、临时数据库、随机凭据及独立端口。
+- 按用户选择仅本机发布，未推送分支或标签、未创建远端 Release，未更改 Latest。
