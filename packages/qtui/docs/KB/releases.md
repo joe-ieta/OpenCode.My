@@ -25,3 +25,10 @@
 - 公开协议同步后从 `packages/client` 重新生成客户端，无实质差异；稳定 API 契约通过，不刷新基线。
 - Windows 无符号链接权限，完整检查时临时展开 `packages/app/src/custom-elements.d.ts` 的目标内容，检查后恢复占位文件，未将平台处理写入源码提交。
 - 已将当前顶层 GitHub 仓库约定同步到本分支。源码、记录、版本标签与二进制全部保留本地，不向任何远端推送。
+
+## 2026-11-25 Windows x64 本机发布
+
+- 内核 2.4.1；构建源提交 `b64c41e645fe8e76a7cd8b0556ca7292d99f4bff`，官方上游 `b5dba31bf20d758d86871af65d206a197d411a0c`。合并最新 dev，保留 V2 headless 补丁。
+- `oc_core-2.4.1-windows-x64.exe`（251430400 B），SHA256：`4d40e653033d823bd654be3def3a38f21fa66cbb5af6e9831800055a80b7102e`；稳定文件 `oc_core.exe`、两份校验侧车及 `build.json` 已同步到主工作区 `artifacts/oc/`。
+- 验证：check: 37/37；contract: 14 stable API entries; 34 added paths; PASS；clientGeneration: PASS；smoke: version/info 200 / unauthenticated 401 / SSE server.connected / empty stderr。全部使用隔离目录、临时数据库、随机凭据及独立端口。
+- 按用户选择仅本机发布，未推送分支或标签、未创建远端 Release，未更改 Latest。
