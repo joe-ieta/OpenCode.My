@@ -39,3 +39,9 @@
 - `oc_core-2.4.1-windows-x64.exe`（251430400 B），SHA256：`4d40e653033d823bd654be3def3a38f21fa66cbb5af6e9831800055a80b7102e`；稳定文件 `oc_core.exe`、两份校验侧车及 `build.json` 已同步到主工作区 `artifacts/oc/`。
 - 验证：check: 37/37；contract: 14 stable API entries; 34 added paths; PASS；clientGeneration: PASS; final upstream change does not alter API；smoke: version/info 200 / unauthenticated 401 / SSE server.connected / empty stderr。全部使用隔离目录、临时数据库、随机凭据及独立端口。
 - 按用户选择仅本机发布，未推送分支或标签、未创建远端 Release，未更改 Latest。
+
+## 2026-11-26 Windows x64 本机同步与重建
+
+- 源码 `8054fd9075d46998f37d99ac7528a2fb01e21801`；上游 `5e000543a6b25da9e239bbfc39a74ababab58b50`；内核 2.4.1。仅本机保存提交及产物，无远端分支、标签或 Release 推送。
+- 完整检查 37/37、客户端生成、14 项稳定 API 契约和隔离 Windows 冒烟通过（info 200/版本一致、无凭据 401、SSE 连接事件、stderr 空）。
+- `oc_core-2.4.1-windows-x64.exe`：251791360 B，SHA256 `88f453106182d8af32b9d052efd26d35b888e368190682c258ed4ed1821aa7df`。主工作区 `artifacts/oc/` 提供稳定文件、版本文件、校验侧车和 `build.json`；原 3fda511575 构建保留在 `history/3fda511575/`。
