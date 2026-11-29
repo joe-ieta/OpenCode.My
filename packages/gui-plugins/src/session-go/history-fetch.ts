@@ -52,11 +52,10 @@ export async function loadFullHistory(input: {
   client: HistoryClient
   signal: AbortSignal
   maxMessages?: number
-  onProgress?: (loaded: number) => void
-  onPage?: (messages: SessionMessageInfo[], complete: boolean) => void
+  onPage?: (messages: SessionMessageInfo[], complete: boolean, loaded: number) => void
 }): Promise<{ messages: SessionMessageInfo[]; complete: boolean }> {
   const max = input.maxMessages ?? HISTORY_MAX_MESSAGES
-  const pages: SessionMessageInfo[][] = []
+  let messages: SessionMessageInfo[] = []
   let cursor: string | undefined
   let loaded = 0
   let complete = false
@@ -64,36 +63,25 @@ export async function loadFullHistory(input: {
   while (!complete && loaded < max) {
     const page = await readHistoryPage(input, { limit: HISTORY_PAGE_SIZE, cursor, order: "desc" })
     input.signal.throwIfAborted()
-    pages.push([...page.data])
     loaded += page.data.length
     cursor = page.cursor.next ?? undefined
 
     if (!cursor || page.data.length === 0) complete = true
 
-    input.onProgress?.(loaded)
-    input.onPage?.(collectMessages(pages), complete)
+    if (page.data.length > 0) messages = prependPage(messages, page.data)
+    input.onPage?.(messages, complete, loaded)
   }
 
-  return { messages: collectMessages(pages), complete }
+  return { messages, complete }
 }
 
-/** Pages arrive newest-first; the plugin stores ascending order and drops any overlap. */
-function collectMessages(pages: readonly (readonly SessionMessageInfo[])[]) {
-  const messages: SessionMessageInfo[] = []
-  const seen = new Set<string>()
-
-  for (let pageIndex = pages.length - 1; pageIndex >= 0; pageIndex--) {
-    const page = pages[pageIndex]!
-
-    for (let index = page.length - 1; index >= 0; index--) {
-      const message = page[index]!
-
-      if (seen.has(message.id)) continue
-
-      seen.add(message.id)
-      messages.push(message)
-    }
+/** The newly arrived older page wins any overlap, in the same ascending order as the snapshots. */
+function prependPage(messages: readonly SessionMessageInfo[], page: readonly SessionMessageInfo[]) {
+  const older = new Map<string, SessionMessageInfo>()
+  for (let index = page.length - 1; index >= 0; index--) {
+    const message = page[index]!
+    if (!older.has(message.id)) older.set(message.id, message)
   }
 
-  return messages
+  return [...older.values(), ...messages.filter((message) => !older.has(message.id))]
 }

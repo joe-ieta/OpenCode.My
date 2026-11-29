@@ -314,7 +314,7 @@ export default function SessionGoPanel(props: {
             </Show>
 
             <SearchSection
-              rows={model.history.rows()}
+              index={model.history.index()}
               messageCount={model.history.messageCount()}
               status={model.history.status()}
               progress={model.history.progress()}

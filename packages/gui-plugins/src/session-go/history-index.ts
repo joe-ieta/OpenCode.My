@@ -7,47 +7,57 @@ export type HistoryRow = {
   title: string
   text: string
   source: SourceRef
-  /** Chronological position of the source message, used to break score ties newest-first. */
-  order: number
   weight: number
+}
+
+export type HistoryIndex = {
+  messages: readonly (HistoryRow | null)[]
+  facts: readonly (HistoryRow & { order: number })[]
 }
 
 const MAX_TEXT = 1_000
 
 const MAX_TITLE = 120
 
-/**
- * Indexes structural fields and truncated text only. Assistant reasoning, tool output and shell
- * output stay out, so the index never holds a full transcript or tool payload.
- */
-export function buildHistoryIndex(input: {
-  messages: readonly ExtractionMessage[]
-  graph?: SessionGraph
-}): HistoryRow[] {
-  const rows: HistoryRow[] = []
-  const positions = new Map<string, number>()
+export function createHistoryIndex() {
+  // Page snapshots keep the same fetched message objects. Live messages can still change in place.
+  const fetchedRows = new WeakMap<ExtractionMessage, HistoryRow | null>()
 
-  input.messages.forEach((message, index) => {
-    positions.set(message.id, index)
-    const text = messageText(message)
+  return (input: { messages: readonly ExtractionMessage[]; fetchedCount: number; graph?: SessionGraph }): HistoryIndex => {
+    const messages = input.messages.map((message, order) => {
+      if (order >= input.fetchedCount) return messageRow(message)
 
-    if (!text) return
+      const previous = fetchedRows.get(message)
+      if (previous !== undefined) return previous
 
-    rows.push({
-      id: `message-${message.id}`,
-      kind: "message",
-      title: messageTitle(message),
-      text: truncate(text, MAX_TEXT),
-      source: { messageID: message.id },
-      order: index,
-      weight: 0,
+      const row = messageRow(message)
+      fetchedRows.set(message, row)
+      return row
     })
-  })
 
-  const graph = input.graph
+    return { messages, facts: input.graph ? factRows(input.messages, input.graph) : [] }
+  }
+}
 
-  if (!graph) return rows
+/** Assistant reasoning and tool output stay out of the searchable text. */
+function messageRow(message: ExtractionMessage): HistoryRow | null {
+  const text = messageText(message)
+  if (!text) return null
 
+  return {
+    id: `message-${message.id}`,
+    kind: "message",
+    title: messageTitle(message),
+    text: truncate(text, MAX_TEXT),
+    source: { messageID: message.id },
+    weight: 0,
+  }
+}
+
+function factRows(messages: readonly ExtractionMessage[], graph: SessionGraph): HistoryIndex["facts"] {
+  const rows: (HistoryRow & { order: number })[] = []
+  const positions = new Map<string, number>()
+  messages.forEach((message, index) => positions.set(message.id, index))
   const orderOf = (source: SourceRef) => (source.messageID ? (positions.get(source.messageID) ?? -1) : -1)
 
   for (const goal of graph.goals) {
@@ -113,27 +123,48 @@ export function buildHistoryIndex(input: {
 }
 
 /** Case-insensitive token search; every token must appear. Relevance first, then newest. */
-export function searchHistory(rows: readonly HistoryRow[], query: string, limit = 20) {
-  const needle = query.trim().toLowerCase()
+export function createHistoryQuery() {
+  let lastQuery = ""
+  let scores = new WeakMap<HistoryRow, number>()
 
-  if (needle.length < 2) return []
+  return (index: HistoryIndex, query: string, limit = 20) => {
+    const needle = query.trim().toLowerCase()
+    if (needle.length < 2) return []
+    if (needle !== lastQuery) {
+      lastQuery = needle
+      scores = new WeakMap()
+    }
 
-  const tokens = needle.split(/\s+/).filter(Boolean)
+    const tokens = needle.split(/\s+/).filter(Boolean)
+    const matches: { row: HistoryRow; score: number; order: number }[] = []
+    const match = (row: HistoryRow, order: number) => {
+      let score = scores.get(row)
+      if (score === undefined) {
+        score = matchScore(row, needle, tokens)
+        scores.set(row, score)
+      }
+      if (score > 0) matches.push({ row, score, order })
+    }
 
-  return rows
-    .flatMap((row) => {
-      const haystack = `${row.title}\n${row.text}`.toLowerCase()
-
-      if (!tokens.every((token) => haystack.includes(token))) return []
-
-      const exact = haystack.includes(needle) ? 20 : 0
-      const matches = tokens.reduce((total, token) => total + occurrences(haystack, token), 0)
-
-      return [{ row, score: exact + matches + row.weight * 2 }]
+    index.messages.forEach((row, order) => {
+      if (row) match(row, order)
     })
-    .sort((a, b) => b.score - a.score || b.row.order - a.row.order)
-    .slice(0, limit)
-    .map((item) => item.row)
+    for (const row of index.facts) match(row, row.order)
+
+    return matches
+      .sort((a, b) => b.score - a.score || b.order - a.order)
+      .slice(0, limit)
+      .map((item) => item.row)
+  }
+}
+
+function matchScore(row: HistoryRow, needle: string, tokens: readonly string[]) {
+  const haystack = `${row.title}\n${row.text}`.toLowerCase()
+  if (!tokens.every((token) => haystack.includes(token))) return 0
+
+  const exact = haystack.includes(needle) ? 20 : 0
+  const matches = tokens.reduce((total, token) => total + occurrences(haystack, token), 0)
+  return exact + matches + row.weight * 2
 }
 
 /**
@@ -147,12 +178,11 @@ export function mergeHistoryMessages(
   if (fetched.length === 0) return live
 
   const newest = fetched.at(-1)!
-  const seen = new Set(fetched.map((message) => message.id))
+  const newer = live.filter((message) => message.time.created > newest.time.created)
+  if (newer.length === 0) return fetched
 
-  return [
-    ...fetched,
-    ...live.filter((message) => message.time.created > newest.time.created && !seen.has(message.id)),
-  ]
+  const seen = new Set(fetched.map((message) => message.id))
+  return [...fetched, ...newer.filter((message) => !seen.has(message.id))]
 }
 
 function messageText(message: ExtractionMessage) {

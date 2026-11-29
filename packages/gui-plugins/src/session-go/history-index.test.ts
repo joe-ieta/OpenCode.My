@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { buildHistoryIndex, mergeHistoryMessages, searchHistory } from "./history-index"
+import { createHistoryIndex, createHistoryQuery, mergeHistoryMessages } from "./history-index"
 import type { DecisionNode, SessionGraph } from "./types"
 import { assistant, shell, text, user } from "./test-fixtures"
 
@@ -30,15 +30,16 @@ const messages = [
   shell("msg_shell", "bun test src/session-go", { status: "exited", exit: 0 }),
 ]
 
-describe("buildHistoryIndex", () => {
+describe("createHistoryIndex", () => {
   test("indexes messages and facts, with facts weighted above messages", () => {
-    const rows = buildHistoryIndex({ messages, graph })
-    const results = searchHistory(rows, "panel")
+    const index = createHistoryIndex()({ messages, fetchedCount: 0, graph })
+    const search = createHistoryQuery()
+    const results = search(index, "panel")
 
     expect(results[0]?.kind).toBe("decision")
-    expect(rows.some((row) => row.kind === "decision")).toBe(true)
-    expect(rows.some((row) => row.kind === "message")).toBe(true)
-    expect(searchHistory(rows, "semantic layer")[0]?.kind).toBe("decision")
+    expect(index.facts.some((row) => row.kind === "decision")).toBe(true)
+    expect(index.messages.some((row) => row?.kind === "message")).toBe(true)
+    expect(search(index, "semantic layer")[0]?.kind).toBe("decision")
   })
 
   test("does not index tool output or reasoning", () => {
@@ -62,28 +63,46 @@ describe("buildHistoryIndex", () => {
       ),
     ]
 
-    const rows = buildHistoryIndex({ messages: messagesWithTool })
-    const messageRows = rows.filter((row) => row.kind === "message")
+    const index = createHistoryIndex()({ messages: messagesWithTool, fetchedCount: 0 })
 
-    expect(messageRows.some((row) => row.text.includes(secret))).toBe(false)
-    expect(searchHistory(rows, secret)).toHaveLength(0)
+    expect(index.messages.some((row) => row?.text.includes(secret))).toBe(false)
+    expect(createHistoryQuery()(index, secret)).toHaveLength(0)
   })
 
   test("requires every token and ignores queries shorter than two characters", () => {
-    const rows = buildHistoryIndex({ messages, graph })
+    const index = createHistoryIndex()({ messages, fetchedCount: 0, graph })
+    const search = createHistoryQuery()
 
-    expect(searchHistory(rows, "p")).toHaveLength(0)
-    expect(searchHistory(rows, "panel missing")).toHaveLength(0)
-    expect(searchHistory(rows, "panel decisions").length).toBeGreaterThan(0)
+    expect(search(index, "p")).toHaveLength(0)
+    expect(search(index, "panel missing")).toHaveLength(0)
+    expect(search(index, "panel decisions").length).toBeGreaterThan(0)
+  })
+
+  test("reuses fetched rows but updates positions and replaces overlapping and live text", () => {
+    const build = createHistoryIndex()
+    const search = createHistoryQuery()
+    const latest = user("latest", "needle", 5)
+    const overlap = user("overlap", "needle", 4)
+    const live = { id: "live", type: "user" as const, text: "other", time: { created: 6 } }
+    const first = build({ messages: [overlap, latest, live], fetchedCount: 2 })
+    expect(search(first, "needle").map((row) => row.source.messageID)).toEqual(["latest", "overlap"])
+
+    live.text = "needle"
+    const older = user("older", "needle", 3)
+    const replacement = user("overlap", "other", 4)
+    const next = build({ messages: [older, replacement, latest, live], fetchedCount: 3 })
+    expect(next.messages[2]).toBe(first.messages[1]!)
+    expect(search(next, "needle").map((row) => row.source.messageID)).toEqual(["live", "latest", "older"])
+    expect(search(next, "other").map((row) => row.source.messageID)).toEqual(["overlap"])
   })
 
   test("indexes 5,000 messages within the acceptance budget", () => {
     const many = Array.from({ length: 5_000 }, (_, index) => user(`m${index}`, `Message ${index} about the panel`, index))
     const started = performance.now()
-    const rows = buildHistoryIndex({ messages: many })
+    const index = createHistoryIndex()({ messages: many, fetchedCount: many.length })
     const elapsed = performance.now() - started
 
-    expect(rows).toHaveLength(5_000)
+    expect(index.messages).toHaveLength(5_000)
     expect(elapsed).toBeLessThan(3_000)
   })
 })

@@ -4,8 +4,7 @@ import { Icon } from "@opencode/ui/icon"
 import { TextInput } from "@opencode/ui/text-input"
 import { usePlugin } from "@opencode/plugin/gui"
 import type SessionGo from "../index"
-import type { HistoryRow } from "../history-index"
-import { searchHistory } from "../history-index"
+import { createHistoryQuery, type HistoryIndex, type HistoryRow } from "../history-index"
 import type { SourceRef } from "../types"
 import type { HistoryStatus } from "./history"
 import { EmptyCard, Section } from "./section"
@@ -19,7 +18,7 @@ const kindKeys: Record<HistoryRow["kind"], string> = {
 }
 
 export function SearchSection(props: {
-  rows: readonly HistoryRow[]
+  index: HistoryIndex
   messageCount: number
   status: HistoryStatus
   progress: number
@@ -34,7 +33,8 @@ export function SearchSection(props: {
 }) {
   const ctx = usePlugin<typeof SessionGo>()
   const [query, setQuery] = createSignal("")
-  const results = createMemo(() => searchHistory(props.rows, query(), 20))
+  const search = createHistoryQuery()
+  const results = createMemo(() => search(props.index, query(), 20))
   const searching = () => query().trim().length >= 2
 
   return (

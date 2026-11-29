@@ -1,7 +1,7 @@
-import { createMemo, createSignal, onCleanup } from "solid-js"
+import { batch, createMemo, createSignal, onCleanup } from "solid-js"
 import type { SessionMessageInfo } from "@opencode/client/promise"
 import { loadFullHistory, type HistoryClient } from "../history-fetch"
-import { buildHistoryIndex, mergeHistoryMessages } from "../history-index"
+import { createHistoryIndex, mergeHistoryMessages } from "../history-index"
 import { extractionMessages } from "../session-messages"
 import { loadTurnHeads, mergeTurnHeads, type TurnHead } from "../turn-index"
 import type { ExtractionMessage, SessionGraph } from "../types"
@@ -47,23 +47,23 @@ export function createHistorySearch(input: {
     setProgress(0)
 
     try {
-      const result = await loadFullHistory({
+      await loadFullHistory({
         sessionID: input.sessionID(),
         client: input.client(),
         signal: current.signal,
-        onProgress: setProgress,
-        onPage: (messages, loadedComplete) => {
+        onPage: (messages, loadedComplete, loaded) => {
           if (current.signal.aborted || controller !== current) return
 
-          setHistory(messages)
-          setComplete(loadedComplete)
+          batch(() => {
+            setHistory(messages)
+            setComplete(loadedComplete)
+            setProgress(loaded)
+          })
         },
       })
 
       if (current.signal.aborted || controller !== current) return
 
-      setHistory(result.messages)
-      setComplete(result.complete)
       setStatus("ready")
     } catch (cause) {
       if (controller !== current) return
@@ -138,7 +138,8 @@ export function createHistorySearch(input: {
 
   const merged = createMemo(() => mergeHistoryMessages(input.live(), extractionMessages(history())))
 
-  const rows = createMemo(() => buildHistoryIndex({ messages: merged(), graph: input.graph() }))
+  const buildIndex = createHistoryIndex()
+  const index = createMemo(() => buildIndex({ messages: merged(), fetchedCount: history().length, graph: input.graph() }))
 
   const durationByTurn = createMemo(() => {
     const result = new Map<string, number | undefined>()
@@ -170,7 +171,7 @@ export function createHistorySearch(input: {
     progress,
     complete,
     error,
-    rows,
+    index,
     turns,
     turnStatus,
     turnError,
