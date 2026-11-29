@@ -237,7 +237,7 @@ test("the free usage limit opens the Go dialog once, swaps the composer for the 
           : []),
       ],
       connected: state.authorized ? ["opencode", "opencode-go"] : ["opencode"],
-      default: { build: "opencode/big-pickle" },
+      default: { providerID: "opencode", modelID: "big-pickle" },
     }),
     integrations: () => [
       {
@@ -423,7 +423,7 @@ for (const action of ["tray", "picker"] as const) {
           },
         ],
         connected: ["opencode", "opencode-go"],
-        default: { build: "opencode-go/glm-5-go" },
+        default: { providerID: "opencode-go", modelID: "glm-5-go" },
       }),
       pageMessages: () => ({
         items: [
@@ -1328,9 +1328,7 @@ test("keeps a narrow session composer contained when invoking a built-in", async
   await expect(editor).toBeEmpty()
 })
 
-test("keeps focus in model management and restores the composer caret after both dialogs close", async ({
-  page,
-}) => {
+test("keeps focus in model management and restores the composer caret after both dialogs close", async ({ page }) => {
   const { editor } = await openSession(page, {
     name: "ComposerDialogFocus",
     provider: provider({ id: "paid", name: "Paid", cost: { input: 1, output: 1 } }),
@@ -1811,6 +1809,7 @@ test("custom provider discovery imports only selected models and preserves hand-
     ...fixture.config,
     onCustomProviderDiscover: (target): ReturnType<NonNullable<MockServerConfig["onCustomProviderDiscover"]>> => {
       discoveries.push(target)
+
       return {
         status: "success",
         warnings: [],
@@ -1862,7 +1861,7 @@ test("custom provider discovery imports only selected models and preserves hand-
   await expect(dialog.getByRole("status")).toHaveText(
     "Configuration saved, but the key was not saved. Retry to save the credential.",
   )
-  expect(fixture.requests[0]?.body.patch.models).toEqual({
+  expect(fixture.requests[0]?.body.patch?.models).toEqual({
     "org/model.v1": { name: "Hand label", context: 16000, input: 8000, output: 2000, tools: false },
   })
 })
@@ -1878,7 +1877,9 @@ test("custom provider discovery confines saved keys, cancels requests and leaves
     customProviders: { revision: "saved-revision", target: "C:/fixture/opencode.jsonc", providers: [fixture.entry] },
     onCustomProviderDiscover: (target): ReturnType<NonNullable<MockServerConfig["onCustomProviderDiscover"]>> => {
       discoveries.push(target)
+
       if (target.mode === "draft") return { status: "error", kind: "unsupported" }
+
       return {
         status: "success",
         warnings: [],
@@ -1903,9 +1904,11 @@ test("custom provider discovery confines saved keys, cancels requests and leaves
   await dialog.getByRole("button", { name: "Fetch models", exact: true }).click()
   await expect(dialog.getByRole("checkbox", { name: "remote-model", exact: true })).not.toBeChecked()
   expect(discoveries).toEqual([{ mode: "saved", providerID: "private-gateway", revision: "saved-revision" }])
+
   const held = await holdRoute(page, (url) => url.pathname === "/api/experimental/config/providers/discover", {
     method: "POST",
   })
+
   await dialog.getByRole("button", { name: "Fetch models", exact: true }).click()
   await held.arrived
   await dialog.getByRole("button", { name: "Cancel model discovery", exact: true }).click()
@@ -1939,9 +1942,11 @@ test("custom provider advanced options save typed leaves and rebase price rows a
     .click()
   const dialog = page.getByRole("dialog", { name: "Custom providers", exact: true })
   await dialog.getByRole("button", { name: "Edit provider", exact: true }).click()
+
   const provider = dialog
     .locator("details")
     .filter({ has: page.getByText("Provider advanced options", { exact: true }) })
+
   await provider.getByText("Provider advanced options", { exact: true }).click()
   await expect(provider.getByRole("textbox", { name: "Overall timeout (ms)", exact: true })).toHaveValue("30000")
   await provider.getByRole("textbox", { name: "Overall timeout (ms)", exact: true }).fill("-1")
@@ -2012,7 +2017,7 @@ test("custom provider advanced options save typed leaves and rebase price rows a
     .fill("0")
   await dialog.getByRole("button", { name: "Save provider", exact: true }).click()
   await expect.poll(() => fixture.requests.length).toBe(2)
-  expect(fixture.requests[1]?.body.patch.models?.alias).toEqual({ cost: { "0": { cacheWrite: 0 } } })
+  expect(fixture.requests[1]?.body.patch?.models?.alias).toEqual({ cost: { "0": { cacheWrite: 0 } } })
   await expect(
     model
       .getByRole("group", { name: "Price tier 1", exact: true })
@@ -2020,7 +2025,7 @@ test("custom provider advanced options save typed leaves and rebase price rows a
   ).toHaveValue("0")
   await dialog.getByRole("button", { name: "Save provider", exact: true }).click()
   await expect.poll(() => fixture.requests.length).toBe(3)
-  expect(fixture.requests[2]?.body.patch.models?.alias).toEqual({})
+  expect(fixture.requests[2]?.body.patch?.models?.alias).toEqual({})
   await dialog.getByRole("button", { name: "Close", exact: true }).click()
   await expect(dialog).toBeHidden()
   await expect(trigger).toHaveText("Existing Model")
@@ -2156,7 +2161,9 @@ test("Ollama native metadata is selected, cancellable and imported without repla
     ...fixture.config,
     onCustomProviderDiscover: (target, options): CustomProvider.Discovery => {
       calls.push({ target, ...options })
+
       if (options?.metadata && !metadataState.ready) return { status: "error", kind: "timeout" }
+
       if (options?.metadata)
         return {
           status: "success",
@@ -2176,6 +2183,7 @@ test("Ollama native metadata is selected, cancellable and imported without repla
             },
           ],
         }
+
       return {
         status: "success",
         warnings: [],
@@ -2222,9 +2230,11 @@ test("Ollama native metadata is selected, cancellable and imported without repla
   expect(calls[0]).toMatchObject({ target: { mode: "draft", baseURL: "http://localhost:11434/v1" }, api: "ollama" })
   expect(calls[0]?.metadata).toBeUndefined()
   await candidate.check()
+
   const held = await holdRoute(page, (url) => url.pathname === "/api/experimental/config/providers/discover", {
     method: "POST",
   })
+
   await read.click()
   await held.arrived
   await dialog.getByRole("button", { name: "Cancel model discovery", exact: true }).click()
@@ -2259,11 +2269,11 @@ test("Ollama native metadata is selected, cancellable and imported without repla
   await expect(dialog.getByRole("status")).toHaveText(
     "Provider saved. Model refresh is still pending; reopen the model picker to check availability.",
   )
-  expect(fixture.requests[0]?.body.patch.models).toEqual({
+  expect(fixture.requests[0]?.body.patch?.models).toEqual({
     "native:latest": { name: "Hand label", context: 2048, tools: false, image: true },
   })
   expect(fixture.requests[0]?.body.patch).not.toHaveProperty("api")
-  expect(fixture.requests[0]?.body.patch.models?.["native:latest"]).not.toHaveProperty("maxContext")
+  expect(fixture.requests[0]?.body.patch?.models?.["native:latest"]).not.toHaveProperty("maxContext")
   await dialog.getByRole("button", { name: "Back to providers", exact: true }).click()
   await dialog.getByRole("button", { name: "Add custom provider", exact: true }).click()
   await expect(dialog.getByRole("combobox", { name: "Discovery API", exact: true })).toHaveValue("openai")
@@ -2277,6 +2287,7 @@ test("LM Studio native import uses instance context and never pins an unloaded m
     onCustomProviderDiscover: (_target, options): CustomProvider.Discovery => {
       expect(options?.api).toBe("lmstudio")
       expect(options?.metadata).toBeUndefined()
+
       return {
         status: "success",
         warnings: [],
@@ -2336,7 +2347,7 @@ test("LM Studio native import uses instance context and never pins an unloaded m
   await expect(dialog.getByRole("status")).toHaveText(
     "Provider saved. Model refresh is still pending; reopen the model picker to check availability.",
   )
-  expect(fixture.requests[0]?.body.patch.models).toEqual({
+  expect(fixture.requests[0]?.body.patch?.models).toEqual({
     "loaded-alias": { name: "Loaded model", context: 4096, tools: true, image: false },
     "org/unloaded": {},
   })
@@ -2349,9 +2360,7 @@ test("model picker bottom actions open provider connections, custom providers an
   await openSession(page, {
     name: "ModelPickerActions",
     ...fixture.config,
-    integrations: [
-      { id: "openai", name: "OpenAI", methods: [{ type: "key", label: "API key" }], connections: [] },
-    ],
+    integrations: [{ id: "openai", name: "OpenAI", methods: [{ type: "key", label: "API key" }], connections: [] }],
   })
   await page.locator('[data-action="composer-model"]').click()
   const picker = page.getByRole("dialog", { name: "Select model", exact: true })
@@ -2414,6 +2423,7 @@ test("deletes a custom provider from the edit screen and returns to the list", a
 test("locks a V1 provider but still allows deleting it", async ({ page }) => {
   const fixture = customProviderFixture()
   const requests: { id: string; body: CustomProvider.Update }[] = []
+
   const legacy = {
     ...fixture.entry,
     id: Provider.ID.make("legacy-provider"),
@@ -2442,7 +2452,9 @@ test("locks a V1 provider but still allows deleting it", async ({ page }) => {
     .getByRole("button", { name: "Custom providers", exact: true })
     .click()
   const dialog = page.getByRole("dialog", { name: "Custom providers", exact: true })
-  await expect(dialog.getByText("This V1 configuration is locked. Delete it to clean up legacy model settings.")).toBeVisible()
+  await expect(
+    dialog.getByText("This V1 configuration is locked. Delete it to clean up legacy model settings."),
+  ).toBeVisible()
   await dialog.getByRole("button", { name: "Delete provider", exact: true }).click()
   await expect(dialog.getByRole("textbox", { name: "Provider display name", exact: true })).toBeDisabled()
   await dialog.getByRole("button", { name: "Delete provider", exact: true }).click()

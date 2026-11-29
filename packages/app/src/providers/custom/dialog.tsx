@@ -65,7 +65,7 @@ export function DialogCustomProviders(props: { directory?: string; providerID?: 
   } as const
 
   const readonlyReason = (reason: string) => {
-    const key = reasonKeys[reason as keyof typeof reasonKeys]
+    const key = Object.entries(reasonKeys).find(([name]) => name === reason)?.[1]
 
     return key ? language.t(key) : reason
   }
@@ -773,6 +773,13 @@ export function DialogCustomProviders(props: { directory?: string; providerID?: 
                                       output: item.output ?? "?",
                                     })}
                                   </span>
+                                  <Show when={item.maxContext}>
+                                    {(context) => (
+                                      <span class="custom-provider-hint block">
+                                        {language.t("customProvider.maximumContext", { context: context() })}
+                                      </span>
+                                    )}
+                                  </Show>
                                 </span>
                               </label>
                             )}

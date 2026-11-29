@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
-import type { ConfigEntry, OpenCodeEvent, SessionMessageInfo, WorktreeDirectory } from "@opencode/client/promise"
-import { NO_PROVIDER, REMOTE_SERVER, SERVER, holdRoute, project, seed, session } from "../utils/app"
+import type { ConfigEntry, OpenCodeEvent, WorktreeDirectory } from "@opencode/client/promise"
+import { NO_PROVIDER, REMOTE_SERVER, SERVER, holdRoute, pageMessagesFrom, project, seed, session } from "../utils/app"
 import { mockMissingLocation, mockOpenCodeServer } from "../utils/mock-server"
 import { mockRemoteServer, mockWorkspace, openSession, openSettings, type WorkspaceInput } from "../utils/workspace"
 import { CONSOLE_URL, consoleGateway, consoleSignIn } from "../utils/console"
@@ -377,8 +377,8 @@ for (const [locale, dict] of [
       ],
       sessionStatus: { [id]: { type: "busy" }, [childID]: { type: "busy" } },
       seed: { locale },
-      pageMessages: () => ({
-        items: [
+      pageMessages: pageMessagesFrom({
+        [id]: [
           { id: "msg_activity_user", type: "user", text: "Inspect the activity capsule", time: { created: 1 } },
           {
             id: "msg_activity_assistant",
@@ -2190,15 +2190,18 @@ test("providers: a partial removal refreshes the remaining account so it can be 
     { type: "credential", id: "cred_primary", label: "Primary", method: "key" },
     { type: "credential", id: "cred_backup", label: "Backup", method: "key" },
   ]
+
   const { settings } = await open(page, {
     integrations: () => [
       { id: "openai", name: "OpenAI", methods: [{ type: "key", label: "API key" }], connections: accounts },
     ],
     onCredentialRemove: (credentialID) => {
       const index = accounts.findIndex((account) => account.id === credentialID)
+
       if (index >= 0) accounts.splice(index, 1)
     },
   })
+
   await page.route(
     "**/api/credential/cred_backup",
     (route) =>
