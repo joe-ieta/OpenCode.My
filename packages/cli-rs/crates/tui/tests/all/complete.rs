@@ -148,8 +148,9 @@ fn slash_lists_commands_and_enter_runs_one_without_arguments() {
 }
 
 /// Commands absent from this fixture's session route. `/speed` needs a model with other speeds
-/// (`models::a_speed_switches_the_model_and_shows_beside_its_name`).
-const SLASH_ELSEWHERE: &[&str] = &["restart", "update", "highlights", "redo", "terminal", "speed"];
+/// (`models::a_speed_switches_the_model_and_shows_beside_its_name`); `/find` needs the `session-find`
+/// experiment (`find::session_find_is_gated_by_experiment_and_opens_via_keybinds_and_slash`).
+const SLASH_ELSEWHERE: &[&str] = &["restart", "update", "highlights", "redo", "terminal", "speed", "find"];
 
 // Compare registered slash names and aliases with their declarations in the reference client.
 #[test]
@@ -502,6 +503,26 @@ fn an_open_cd_picker_shows_the_recents_a_write_merges_back() {
 }
 
 #[test]
+fn the_hidden_autocomplete_popup_mounts_no_option_rows() {
+    let setup = Setup::new();
+    setup.app.type_text("/theme");
+    setup.wait_for("Switch theme");
+    let marker = std::rc::Rc::new(());
+    support::mark_at(&setup.app, "Switch theme", 1, &marker);
+    assert!(std::rc::Rc::strong_count(&marker) > 1, "expected option rows to mount while visible");
+
+    setup.app.press("escape");
+    setup.wait_gone("Switch theme");
+    setup.app.render();
+    assert_eq!(std::rc::Rc::strong_count(&marker), 1, "hidden autocomplete popup still has mounted option rows");
+
+    setup.app.press("backspace");
+    setup.wait_for("Switch theme");
+    setup.app.press("return");
+    setup.wait_for("Search themes");
+}
+
+#[test]
 fn escape_hides_and_ctrl_c_dismisses_the_command() {
     let setup = Setup::new();
     setup.app.type_text("/xyz");
@@ -652,15 +673,17 @@ fn frecency_file_is_shared_with_typescript() {
     let rust = setup.wait_file("frecency.jsonl", "\"frequency\":2");
     assert_eq!(rust.lines().count(), 2, "{rust}");
     let state = setup.home.path().join("state");
+    let main = Flavor::NATIVE.resolve(&[DIRECTORY, "src/main.rs"]);
+    let readme = Flavor::NATIVE.resolve(&[DIRECTORY, "README.md"]);
 
     // The last frequency line for a path wins.
     let frequencies = support::solid_oracle(
         "E.3-frecency.ts",
         &root,
-        &[&state, Path::new("/project")],
+        &[&state, Path::new(DIRECTORY)],
         &json!(["src/main.rs", "README.md"]),
     );
-    assert_eq!(frequencies, json!({ "/project/src/main.rs": 3, "/project/README.md": 1 }));
+    assert_eq!(frequencies, json!({ (main.clone()): 3, (readme): 1 }));
     let typescript = std::fs::read_to_string(state.join("frecency.jsonl")).unwrap();
     assert_eq!(typescript.lines().next(), rust.lines().nth(1));
     assert_eq!(typescript.lines().count(), 3, "{typescript}");
@@ -672,6 +695,6 @@ fn frecency_file_is_shared_with_typescript() {
     mention_main(&again);
     let written = again.wait_file("frecency.jsonl", "\"frequency\":4");
     let last: Value = serde_json::from_str(written.lines().last().unwrap()).unwrap();
-    assert_eq!((last["path"].clone(), last["frequency"].clone()), (json!("/project/src/main.rs"), json!(4)));
+    assert_eq!((last["path"].clone(), last["frequency"].clone()), (json!(main), json!(4)));
     assert_eq!(written.lines().count(), 3, "{written}");
 }

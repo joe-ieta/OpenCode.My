@@ -320,7 +320,7 @@ pub fn session_synthetic(input: &SessionSyntheticInput) -> Call<SessionSynthetic
 
 /// `POST /api/session/:sessionID/shell` (`shell`)
 pub fn session_shell(input: &SessionShellInput) -> Call<()> {
-    let mut call = Call::new("POST", String::new(), Reply::Empty, 204, &[400, 401, 404]);
+    let mut call = Call::new("POST", String::new(), Reply::Empty, 204, &[400, 401, 404, 503]);
     call.path = format!("/api/session/{}/shell", call.param(&input.session_id));
     call.object();
     if let Some(value) = &input.id {
@@ -422,6 +422,9 @@ pub fn session_generate(input: &SessionGenerateInput) -> Call<SessionGenerateOut
     call.path = format!("/api/session/{}/generate", call.param(&input.session_id));
     call.object();
     call.field("prompt", &input.prompt);
+    if let Some(value) = &input.experimental {
+        call.field("experimental", value);
+    }
     call
 }
 
@@ -560,6 +563,11 @@ pub fn experimental_session_export(input: &ExperimentalSessionExportInput) -> Ca
     call
 }
 
+/// `GET /api/experimental/session/activity` (`activity`)
+pub fn experimental_session_activity() -> Call<ExperimentalSessionActivityOutput> {
+    Call::new("GET", "/api/experimental/session/activity".to_owned(), Reply::Data, 200, &[400, 401])
+}
+
 /// `POST /api/experimental/session/:sessionID/skill` (`skill`)
 pub fn experimental_session_skill(input: &ExperimentalSessionSkillInput) -> Call<()> {
     let mut call = Call::new("POST", String::new(), Reply::Empty, 204, &[400, 401, 404, 502]);
@@ -681,6 +689,20 @@ pub fn experimental_generate_text(input: &ExperimentalGenerateTextInput) -> Call
     if let Some(value) = &input.model {
         call.field("model", value);
     }
+    call
+}
+
+/// `POST /api/experimental/generate/test-text` (`testText`)
+pub fn experimental_generate_test_text(input: &ExperimentalGenerateTestTextInput) -> Call<()> {
+    let mut call = Call::new(
+        "POST",
+        "/api/experimental/generate/test-text".to_owned(),
+        Reply::Empty,
+        204,
+        &[400, 401, 404, 422, 502, 503],
+    );
+    call.object();
+    call.field("model", &input.model);
     call
 }
 
@@ -1240,7 +1262,7 @@ pub fn permission_reply(input: &PermissionReplyInput) -> Call<()> {
 
 /// `GET /api/fs/read/*` (`read`)
 pub fn file_read(input: &FileReadInput) -> Call<bytes::Bytes> {
-    let mut call = Call::new("GET", String::new(), Reply::Binary, 200, &[400, 401, 404]);
+    let mut call = Call::new("GET", String::new(), Reply::Binary, 200, &[400, 401, 404, 503]);
     call.path = format!("/api/fs/read/{}", path_wildcard(&input.path));
     if let Some(value) = &input.location {
         call.query("location", value);
@@ -1250,7 +1272,7 @@ pub fn file_read(input: &FileReadInput) -> Call<bytes::Bytes> {
 
 /// `GET /api/fs/list` (`list`)
 pub fn file_list(input: &FileListInput) -> Call<FileListOutput> {
-    let mut call = Call::new("GET", "/api/fs/list".to_owned(), Reply::Json, 200, &[400, 401, 404]);
+    let mut call = Call::new("GET", "/api/fs/list".to_owned(), Reply::Json, 200, &[400, 401, 404, 503]);
     if let Some(value) = &input.location {
         call.query("location", value);
     }
@@ -1262,7 +1284,7 @@ pub fn file_list(input: &FileListInput) -> Call<FileListOutput> {
 
 /// `GET /api/fs/find` (`find`)
 pub fn file_find(input: &FileFindInput) -> Call<FileFindOutput> {
-    let mut call = Call::new("GET", "/api/fs/find".to_owned(), Reply::Json, 200, &[400, 401, 404]);
+    let mut call = Call::new("GET", "/api/fs/find".to_owned(), Reply::Json, 200, &[400, 401, 404, 503]);
     if let Some(value) = &input.location {
         call.query("location", value);
     }
@@ -1278,7 +1300,7 @@ pub fn file_find(input: &FileFindInput) -> Call<FileFindOutput> {
 
 /// `POST /api/experimental/fs/write` (`write`)
 pub fn experimental_file_write(input: &ExperimentalFileWriteInput) -> Call<ExperimentalFileWriteOutput> {
-    let mut call = Call::new("POST", "/api/experimental/fs/write".to_owned(), Reply::Json, 200, &[400, 401, 404]);
+    let mut call = Call::new("POST", "/api/experimental/fs/write".to_owned(), Reply::Json, 200, &[400, 401, 404, 503]);
     if let Some(value) = &input.location {
         call.query("location", value);
     }
@@ -1371,7 +1393,7 @@ pub fn pty_list(input: &PtyListInput) -> Call<PtyListOutput> {
 
 /// `POST /api/pty` (`create`)
 pub fn pty_create(input: &PtyCreateInput) -> Call<PtyCreateOutput> {
-    let mut call = Call::new("POST", "/api/pty".to_owned(), Reply::Json, 200, &[400, 401, 404]);
+    let mut call = Call::new("POST", "/api/pty".to_owned(), Reply::Json, 200, &[400, 401, 404, 503]);
     call.object();
     if let Some(value) = &input.location {
         call.query("location", value);
@@ -1908,22 +1930,19 @@ pub fn experimental_push_settings_set(
     call
 }
 
-/// `POST /api/experimental/space/:space/write` (`space.write`)
+/// `POST /api/experimental/space/write` (`space.write`)
 pub fn experimental_space_write(input: &ExperimentalSpaceWriteInput) -> Call<ExperimentalSpaceWriteOutput> {
-    let mut call = Call::new("POST", String::new(), Reply::Json, 200, &[400, 401]);
-    call.path = format!("/api/experimental/space/{}/write", call.param(&input.space));
+    let mut call = Call::new("POST", "/api/experimental/space/write".to_owned(), Reply::Json, 200, &[400, 401]);
     call.object();
     call.field("changes", &input.changes);
     call
 }
 
-/// `GET /api/experimental/space/:space` (`space.sync`)
+/// `POST /api/experimental/space/sync` (`space.sync`)
 pub fn experimental_space_sync(input: &ExperimentalSpaceSyncInput) -> Call<ExperimentalSpaceSyncOutput> {
-    let mut call = Call::new("GET", String::new(), Reply::Json, 200, &[400, 401]);
-    call.path = format!("/api/experimental/space/{}", call.param(&input.space));
-    if let Some(value) = &input.cursor {
-        call.query("cursor", value);
-    }
+    let mut call = Call::new("POST", "/api/experimental/space/sync".to_owned(), Reply::Json, 200, &[400, 401]);
+    call.object();
+    call.field("spaces", &input.spaces);
     call
 }
 
@@ -2170,6 +2189,15 @@ pub fn experimental_migration_v1_status() -> Call<ExperimentalMigrationV1StatusO
     Call::new("GET", "/api/experimental/migration/v1".to_owned(), Reply::Json, 200, &[400, 401])
 }
 
+/// `POST /api/experimental/migration/v1/accept` (`v1.accept`)
+pub fn experimental_migration_v1_accept(input: &ExperimentalMigrationV1AcceptInput) -> Call<()> {
+    let mut call =
+        Call::new("POST", "/api/experimental/migration/v1/accept".to_owned(), Reply::Empty, 200, &[400, 401]);
+    call.object();
+    call.field("acknowledged", &input.acknowledged);
+    call
+}
+
 /// `GET /api/websearch/provider` (`providers`)
 pub fn websearch_providers(input: &WebsearchProvidersInput) -> Call<WebsearchProvidersOutput> {
     let mut call = Call::new("GET", "/api/websearch/provider".to_owned(), Reply::Json, 200, &[400, 401, 404, 503]);
@@ -2231,6 +2259,84 @@ pub fn experimental_config_update(input: &ExperimentalConfigUpdateInput) -> Call
     let mut call = Call::new("PATCH", "/api/experimental/config".to_owned(), Reply::Empty, 204, &[400, 401, 404]);
     call.object();
     call.field("shell", &input.shell);
+    call
+}
+
+/// `GET /api/experimental/config/providers` (`providers.list`)
+pub fn experimental_config_providers_list(
+    input: &ExperimentalConfigProvidersListInput,
+) -> Call<ExperimentalConfigProvidersListOutput> {
+    let mut call =
+        Call::new("GET", "/api/experimental/config/providers".to_owned(), Reply::Json, 200, &[400, 401, 404, 500]);
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call
+}
+
+/// `PATCH /api/experimental/config/providers/:providerID` (`providers.update`)
+pub fn experimental_config_providers_update(
+    input: &ExperimentalConfigProvidersUpdateInput,
+) -> Call<ExperimentalConfigProvidersUpdateOutput> {
+    let mut call = Call::new("PATCH", String::new(), Reply::Json, 200, &[400, 401, 404, 409, 500]);
+    call.path = format!("/api/experimental/config/providers/{}", call.param(&input.provider_id));
+    call.object();
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call.field("mode", &input.mode);
+    call.field("revision", &input.revision);
+    if let Some(value) = &input.patch {
+        call.field("patch", value);
+    }
+    if let Some(value) = &input.credential {
+        call.field("credential", value);
+    }
+    call
+}
+
+/// `POST /api/experimental/config/providers/discover` (`providers.discover`)
+pub fn experimental_config_providers_discover(
+    input: &ExperimentalConfigProvidersDiscoverInput,
+) -> Call<ExperimentalConfigProvidersDiscoverOutput> {
+    let mut call = Call::new(
+        "POST",
+        "/api/experimental/config/providers/discover".to_owned(),
+        Reply::Json,
+        200,
+        &[400, 401, 404, 409, 500],
+    );
+    call.object();
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call.field("target", &input.target);
+    if let Some(value) = &input.api {
+        call.field("api", value);
+    }
+    if let Some(value) = &input.metadata {
+        call.field("metadata", value);
+    }
+    call
+}
+
+/// `POST /api/experimental/config/providers/test` (`providers.test`)
+pub fn experimental_config_providers_test(
+    input: &ExperimentalConfigProvidersTestInput,
+) -> Call<ExperimentalConfigProvidersTestOutput> {
+    let mut call = Call::new(
+        "POST",
+        "/api/experimental/config/providers/test".to_owned(),
+        Reply::Json,
+        200,
+        &[400, 401, 404, 409, 500],
+    );
+    call.object();
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call.field("target", &input.target);
+    call.field("modelID", &input.model_id);
     call
 }
 
@@ -2443,6 +2549,7 @@ pub fn probe(name: &str, input: &serde_json::Value) -> Option<Result<Call<serde_
             Ok(session_generate(&SessionGenerateInput {
                 session_id: field(input, "sessionID")?,
                 prompt: field(input, "prompt")?,
+                experimental: field(input, "experimental")?,
             })
             .cast())
         })()),
@@ -2538,6 +2645,7 @@ pub fn probe(name: &str, input: &serde_json::Value) -> Option<Result<Call<serde_
             })
             .cast())
         })()),
+        "experimental.session.activity" => Some((|| Ok(experimental_session_activity().cast()))()),
         "experimental.session.skill" => Some((|| {
             Ok(experimental_session_skill(&ExperimentalSessionSkillInput {
                 session_id: field(input, "sessionID")?,
@@ -2602,6 +2710,10 @@ pub fn probe(name: &str, input: &serde_json::Value) -> Option<Result<Call<serde_
                 model: field(input, "model")?,
             })
             .cast())
+        })()),
+        "experimental.generate.testText" => Some((|| {
+            Ok(experimental_generate_test_text(&ExperimentalGenerateTestTextInput { model: field(input, "model")? })
+                .cast())
         })()),
         "experimental.generate.image" => Some((|| {
             Ok(experimental_generate_image(&ExperimentalGenerateImageInput {
@@ -3231,18 +3343,10 @@ pub fn probe(name: &str, input: &serde_json::Value) -> Option<Result<Call<serde_
             .cast())
         })()),
         "experimental.space.write" => Some((|| {
-            Ok(experimental_space_write(&ExperimentalSpaceWriteInput {
-                space: field(input, "space")?,
-                changes: field(input, "changes")?,
-            })
-            .cast())
+            Ok(experimental_space_write(&ExperimentalSpaceWriteInput { changes: field(input, "changes")? }).cast())
         })()),
         "experimental.space.sync" => Some((|| {
-            Ok(experimental_space_sync(&ExperimentalSpaceSyncInput {
-                space: field(input, "space")?,
-                cursor: field(input, "cursor")?,
-            })
-            .cast())
+            Ok(experimental_space_sync(&ExperimentalSpaceSyncInput { spaces: field(input, "spaces")? }).cast())
         })()),
         "experimental.space.subscribe" => Some((|| {
             Ok(experimental_space_subscribe(&ExperimentalSpaceSubscribeInput {
@@ -3348,6 +3452,12 @@ pub fn probe(name: &str, input: &serde_json::Value) -> Option<Result<Call<serde_
             )
         }
         "experimental.migration.v1.status" => Some((|| Ok(experimental_migration_v1_status().cast()))()),
+        "experimental.migration.v1.accept" => Some((|| {
+            Ok(experimental_migration_v1_accept(&ExperimentalMigrationV1AcceptInput {
+                acknowledged: field(input, "acknowledged")?,
+            })
+            .cast())
+        })()),
         "websearch.providers" => {
             Some((|| Ok(websearch_providers(&WebsearchProvidersInput { location: field(input, "location")? }).cast()))())
         }
@@ -3369,6 +3479,40 @@ pub fn probe(name: &str, input: &serde_json::Value) -> Option<Result<Call<serde_
         "config.shells" => Some((|| Ok(config_shells().cast()))()),
         "experimental.config.update" => Some((|| {
             Ok(experimental_config_update(&ExperimentalConfigUpdateInput { shell: field(input, "shell")? }).cast())
+        })()),
+        "experimental.config.providers.list" => Some((|| {
+            Ok(experimental_config_providers_list(&ExperimentalConfigProvidersListInput {
+                location: field(input, "location")?,
+            })
+            .cast())
+        })()),
+        "experimental.config.providers.update" => Some((|| {
+            Ok(experimental_config_providers_update(&ExperimentalConfigProvidersUpdateInput {
+                provider_id: field(input, "providerID")?,
+                location: field(input, "location")?,
+                mode: field(input, "mode")?,
+                revision: field(input, "revision")?,
+                patch: field(input, "patch")?,
+                credential: field(input, "credential")?,
+            })
+            .cast())
+        })()),
+        "experimental.config.providers.discover" => Some((|| {
+            Ok(experimental_config_providers_discover(&ExperimentalConfigProvidersDiscoverInput {
+                location: field(input, "location")?,
+                target: field(input, "target")?,
+                api: field(input, "api")?,
+                metadata: field(input, "metadata")?,
+            })
+            .cast())
+        })()),
+        "experimental.config.providers.test" => Some((|| {
+            Ok(experimental_config_providers_test(&ExperimentalConfigProvidersTestInput {
+                location: field(input, "location")?,
+                target: field(input, "target")?,
+                model_id: field(input, "modelID")?,
+            })
+            .cast())
         })()),
         _ => None,
     }
