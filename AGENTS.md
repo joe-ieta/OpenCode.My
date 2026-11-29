@@ -13,6 +13,7 @@
 - Historical Gitee release records are provenance only and never current configuration or publishing instructions. Do not delete remote repositories or existing release assets as part of retiring the configuration.
 
 - After changing the public Protocol or Server `HttpApi`, run `bun run generate` from `packages/client`. Do not edit generated client files directly.
+- After merging upstream API changes into `dev-my` or `oc-headless`, regenerate the Rust CLI outputs in each branch's own worktree once the TypeScript client is up to date. From `packages/cli-rs`, run `bun run script/gen/api.ts` to update `crates/api-types/src/client.rs` and `bun run script/gen/js-host.ts` to update `crates/plugin/src/pipe/compat.js`. Run `bun run check:drift` on Windows in the same worktree. Once it passes, commit the generated changes and push the branch.
 - Keep runtime dependencies directed from Schema to Core and Protocol, then from Core and Protocol to Server. Client runtime code may depend on Schema and Protocol but never Core or Server; `sdk` composes Client, Core, and Server.
 - This repository does not use Changesets. Do not add `.changeset` files; follow the existing release workflow instead.
 
