@@ -1,4 +1,5 @@
-import { createMemo, For, onCleanup, Show } from "solid-js"
+import { HoverCard } from "@kobalte/core/hover-card"
+import { createMemo, For, onCleanup, Show, type ComponentProps } from "solid-js"
 import { createKeyed, usePlugin } from "@opencode/plugin/gui"
 import { Button } from "@opencode/ui/button"
 import { Icon } from "@opencode/ui/icon"
@@ -23,6 +24,7 @@ export default function GoChatPanel(props: {
   const i18n = useI18n()
   let scroller: HTMLDivElement | undefined
   let input: HTMLTextAreaElement | undefined
+  let modelButton: HTMLButtonElement | undefined
 
   const revision = createMemo(() =>
     props.model
@@ -111,16 +113,40 @@ export default function GoChatPanel(props: {
         <h2 class="text-14-medium text-text-strong">{ctx.t("chat.title")}</h2>
         <span class="text-11-regular text-text-faint">{ctx.t("chat.badge")}</span>
         <div class="ms-auto flex shrink-0 items-center gap-0.5">
-          <Tooltip placement="bottom-end" value={modelHint()}>
-            <IconButton
-              variant="ghost-muted"
-              size="normal"
-              icon={<Icon name="models" />}
-              aria-label={ctx.t("chat.modelSelect")}
-              disabled={!props.model.ready() || props.model.busy()}
-              onClick={() => void props.model.pickModel()}
+          <HoverCard placement="bottom-end" gutter={4} openDelay={400} closeDelay={100}>
+            <HoverCard.Trigger
+              ref={modelButton}
+              onFocus={(event) => {
+                if (!event.currentTarget.matches(":focus-visible")) event.preventDefault()
+              }}
+              as={(trigger: ComponentProps<typeof IconButton>) => (
+                <IconButton
+                  {...trigger}
+                  role="button"
+                  variant="ghost-muted"
+                  size="normal"
+                  icon={<Icon name="models" />}
+                  aria-label={ctx.t("chat.modelSelect")}
+                  disabled={!props.model.ready() || props.model.busy()}
+                  onClick={() => void props.model.pickModel()}
+                />
+              )}
             />
-          </Tooltip>
+            <HoverCard.Portal>
+              <HoverCard.Content
+                data-component="session-go-model-info"
+                data-floating-overlay
+                data-kb-top-layer=""
+                ref={(element) => {
+                  const theme = modelButton?.closest("[data-theme]")?.getAttribute("data-theme")
+
+                  if (theme) element.setAttribute("data-theme", theme)
+                }}
+              >
+                {modelHint()}
+              </HoverCard.Content>
+            </HoverCard.Portal>
+          </HoverCard>
           <Tooltip placement="bottom-end" value={ctx.t("chat.clear")}>
             <IconButton
               variant="ghost-muted"
