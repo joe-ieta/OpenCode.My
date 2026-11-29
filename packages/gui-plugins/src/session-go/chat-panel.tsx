@@ -1,5 +1,5 @@
 import { HoverCard } from "@kobalte/core/hover-card"
-import { createMemo, For, onCleanup, Show } from "solid-js"
+import { createMemo, For, onCleanup, Show, type ComponentProps } from "solid-js"
 import { createKeyed, usePlugin } from "@opencode/plugin/gui"
 import { Button } from "@opencode/ui/button"
 import { Icon } from "@opencode/ui/icon"
@@ -24,7 +24,7 @@ export default function GoChatPanel(props: {
   const i18n = useI18n()
   let scroller: HTMLDivElement | undefined
   let input: HTMLTextAreaElement | undefined
-  let modelButton: HTMLDivElement | undefined
+  let modelButton: HTMLButtonElement | undefined
 
   const revision = createMemo(() =>
     props.model
@@ -115,20 +115,23 @@ export default function GoChatPanel(props: {
         <div class="ms-auto flex shrink-0 items-center gap-0.5">
           <HoverCard placement="bottom-end" gutter={4} openDelay={400} closeDelay={100}>
             <HoverCard.Trigger
-              as="div"
               ref={modelButton}
-              class="flex"
-              tabIndex={-1}
-            >
-              <IconButton
-                variant="ghost-muted"
-                size="normal"
-                icon={<Icon name="models" />}
-                aria-label={ctx.t("chat.modelSelect")}
-                disabled={!props.model.ready() || props.model.busy()}
-                onClick={() => void props.model.pickModel()}
-              />
-            </HoverCard.Trigger>
+              onFocus={(event) => {
+                if (!event.currentTarget.matches(":focus-visible")) event.preventDefault()
+              }}
+              as={(trigger: ComponentProps<typeof IconButton>) => (
+                <IconButton
+                  {...trigger}
+                  role="button"
+                  variant="ghost-muted"
+                  size="normal"
+                  icon={<Icon name="models" />}
+                  aria-label={ctx.t("chat.modelSelect")}
+                  disabled={!props.model.ready() || props.model.busy()}
+                  onClick={() => void props.model.pickModel()}
+                />
+              )}
+            />
             <HoverCard.Portal>
               <HoverCard.Content
                 data-component="session-go-model-info"

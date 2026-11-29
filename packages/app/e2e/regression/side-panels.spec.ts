@@ -698,27 +698,39 @@ test("Session Go maximizes as a modal and clears its private context without los
   await expect(modal).toHaveAttribute("aria-modal", "true")
   await expect(overview).toBeHidden()
   await expect(floating).toBeHidden()
-  await expect
-    .poll(async () => {
-      const [rect, panel] = await Promise.all([
-        modal.boundingBox(),
-        page.locator('[data-slot="session-chat-panel"]').boundingBox(),
-      ])
 
-      return (
-        !!rect &&
-        !!panel &&
-        Math.abs(rect.width - Math.min(1408, panel.width - 24)) < 2 &&
-        rect.height > 800 &&
-        Math.abs(rect.x + rect.width / 2 - 720) < 2 &&
-        Math.abs(rect.y + rect.height / 2 - 500) < 2
-      )
-    })
-    .toBe(true)
+  const expectModalFit = (width: number) =>
+    expect
+      .poll(async () => {
+        const [rect, panel] = await Promise.all([
+          modal.boundingBox(),
+          page.locator('[data-slot="session-chat-panel"]').boundingBox(),
+        ])
+
+        return (
+          !!rect &&
+          !!panel &&
+          Math.abs(rect.width - Math.min(width - 32, panel.width - 24)) < 2 &&
+          rect.height > 800 &&
+          Math.abs(rect.x + rect.width / 2 - width / 2) < 2 &&
+          Math.abs(rect.y + rect.height / 2 - 500) < 2
+        )
+      })
+      .toBe(true)
+
+  await expectModalFit(1440)
+  await page.setViewportSize({ width: 1600, height: 1000 })
+  await expectModalFit(1600)
   await input.fill("A large conversation draft")
   await page.locator('[data-component="composer-editor"]').focus()
   await expect(input).toBeFocused()
-  await modal.getByRole("button", { name: "Go model", exact: true }).click()
+  const modelButton = modal.getByRole("button", { name: "Go model", exact: true })
+  const info = page.locator('[data-component="session-go-model-info"]')
+  await modal.getByRole("button", { name: "Clear Go conversation", exact: true }).focus()
+  await page.keyboard.press("Shift+Tab")
+  await expect(modelButton).toBeFocused()
+  await expect(info).toContainText("Follow main session")
+  await modelButton.click()
   const picker = page.getByRole("dialog", { name: "Select model", exact: true })
   await picker.getByRole("combobox", { name: "Search models", exact: true }).fill("Side model")
   const option = picker.getByRole("option", { name: /Side model/ })
@@ -748,8 +760,6 @@ test("Session Go maximizes as a modal and clears its private context without los
   await expect(modal.getByText("Old Go answer", { exact: true })).toHaveCount(0)
   await expect(modal.getByText("Discard pending question", { exact: true })).toHaveCount(0)
   await expectGoModel(page, "Input 0 · Output 0 · Reasoning 0 tokens")
-  const modelButton = page.getByRole("button", { name: "Go model", exact: true })
-  const info = page.locator('[data-component="session-go-model-info"]')
   await expect(info).toContainText("Side model")
   const buttonBox = await modelButton.boundingBox()
   const tooltipBox = await info.boundingBox()
