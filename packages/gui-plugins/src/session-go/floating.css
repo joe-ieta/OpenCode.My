@@ -121,11 +121,12 @@
   box-shadow: var(--v2-elevation-floating);
 }
 
-/* The panel stays mounted while closed, so reopening it never rebuilds the model. */
+/* Keep the floating windows below the dialog layer (50), so the shared model picker and
+   other dialogs stay above them. Menus (60) and tooltips (1000) remain above as well. */
 [data-component="session-go-floating"],
 [data-component="session-go-chat-floating"] {
   position: fixed;
-  z-index: 60;
+  z-index: 49;
   overflow: hidden;
   contain: layout paint;
   border: 1px solid var(--v2-border-border-muted);
@@ -153,6 +154,12 @@
   [data-slot="timeline-thumb"] {
     transition: none;
   }
+}
+
+/* The maximized Go chat follows the main composer's width and keeps a 48px rim above and below. */
+[data-component="dialog-v2"][data-size="maximized"] [data-slot="dialog-container"].session-go-chat-dialog-container {
+  --dialog-maximized-width: calc(var(--container-session, 744px) - 24px);
+  --dialog-height: calc(100vh - 96px);
 }
 
 /* The Go model details stay open while the pointer moves into them. */
