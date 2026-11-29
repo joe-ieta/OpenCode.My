@@ -186,7 +186,7 @@
 
   &[data-size="maximized"] [data-slot="dialog-container"] {
     --dialog-height: calc(100vh - 64px);
-    width: calc(100vw - 64px);
+    width: min(calc(100vw - 32px), var(--dialog-maximized-width, calc(100vw - 64px)));
     background: var(--v2-background-bg-base);
   }
 
