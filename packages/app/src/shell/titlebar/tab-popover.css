@@ -87,6 +87,14 @@
     color: var(--v2-text-text-muted);
   }
 
+  [data-slot="detail"][data-timeline] {
+    font-size: 11px;
+    line-height: var(--line-height-compact);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   [data-slot="server"] {
     font-weight: 440;
     font-size: 13px;

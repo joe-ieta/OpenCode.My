@@ -83,11 +83,11 @@ export function TabPreviewPopover(props: {
   const placement = () =>
     props.orientation === "vertical" ? (language.direction() === "rtl" ? "left-start" : "right-start") : "bottom-start"
 
-  // Session usage reads as one compact line each: turns, the context that step filled, and its cost.
+  // Session usage reads as one compact line: user turns, the tokens in the latest step, and its cost.
   const stats = () => {
     const value = props.data.stats
 
-    if (!value) return []
+    if (!value || !value.turns) return
 
     const compact = (tokens: number) =>
       new Intl.NumberFormat(language.intl(), { notation: "compact", maximumFractionDigits: 1 }).format(tokens)
@@ -99,15 +99,11 @@ export function TabPreviewPopover(props: {
       maximumFractionDigits: 2,
     })
 
-    return [
-      value.turns ? language.t("sidebar.session.turns", { count: value.turns }) : undefined,
-      value.context === undefined
-        ? undefined
-        : language.t("sidebar.session.context", { used: compact(value.context) }),
-      value.cost === undefined
-        ? undefined
-        : language.t("sidebar.session.cost", { cost: money.format(value.cost) }),
-    ].filter((row): row is string => row !== undefined)
+    return language.plural("sidebar.session.usage", value.turns, {
+      turns: value.turns,
+      tokens: compact(value.context ?? 0),
+      cost: value.cost === undefined ? "—" : money.format(value.cost),
+    })
   }
 
   return (
@@ -181,19 +177,21 @@ export function TabPreviewPopover(props: {
               <span data-slot="detail">{language.t("sidebar.session.worktree", { path: props.data.worktree! })}</span>
             </div>
           </Show>
-          <For each={stats()}>
-            {(row) => (
+          <Show when={stats()}>
+            {(line) => (
               <div data-slot="row">
-                <span data-slot="detail">{row}</span>
+                <span data-slot="detail">{line()}</span>
               </div>
             )}
-          </For>
+          </Show>
           <Show when={props.data.serverName}>
             <div data-slot="server">{props.data.serverName}</div>
           </Show>
           <Show when={props.data.lastRun}>
             <div data-slot="row">
-              <span data-slot="detail">{props.data.lastRun}</span>
+              <span data-slot="detail" data-timeline title={props.data.lastRun}>
+                {props.data.lastRun}
+              </span>
             </div>
           </Show>
         </HoverCard.Content>

@@ -2,7 +2,7 @@ import { renameIndexedSession } from "@/runtime/server/session-queries"
 import { Menu } from "@opencode/ui/menu"
 import { useGlobal } from "@/runtime/server/runtime"
 import { createSessionBranches } from "@/shell/sessions/branches"
-import { sessionLastRunLabel } from "@/shell/titlebar/tab-title"
+import { sessionTimelineLabel } from "@/shell/titlebar/tab-title"
 import { lastAssistantWithUsage } from "@opencode/client/solid"
 import { pathKey } from "@/workspaces/path-key"
 import { createSessionExporter } from "@/session/commands/export-session"
@@ -189,7 +189,7 @@ function SessionTabSlot(props: {
         closeLabel={props.closeLabel}
         closeMenuLabel={props.closeLabel ?? language.t("common.close")}
         previewDetails={() => ({
-          lastRun: sessionLastRunLabel(props.session?.time, language),
+          lastRun: sessionTimelineLabel(props.session, language),
           branch: branch(),
           worktree: worktree(),
           stats: previewStats(),

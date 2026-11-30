@@ -4,6 +4,8 @@ export default {
   "chat.close": "收合 Go 對話",
   "chat.title": "Go 對話",
   "chat.badge": "側邊對話",
+  "fab.recentInputsTotal.one": "最近 {{shown}} / 共 {{total}} 輪",
+  "fab.recentInputsTotal.other": "最近 {{shown}} / 共 {{total}} 輪",
   "chat.context": "目前工作階段 + 此側邊對話",
   "chat.history": "Go 側邊對話",
   "chat.empty": "保持總覽可見，邊看邊談。",

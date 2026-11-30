@@ -1104,7 +1104,7 @@ test("Session Go navigates to a turn from the floating timeline rail", async ({ 
   await fabButton.hover()
   const fabHint = page.getByRole("tooltip")
   const fabTurns = fabHint.locator('[data-slot="fab-turn"]')
-  await expect(fabHint).toContainText("Recent 3 turns")
+  await expect(fabHint).toContainText("Recent 3 of 12 turns")
   await expect(fabTurns).toHaveCount(3)
   await expect(fabTurns.nth(0)).toContainText("Turn 12 request:")
   await expect(fabTurns.nth(1)).toContainText("Turn 11 request:")
