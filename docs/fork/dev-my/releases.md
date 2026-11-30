@@ -2,6 +2,11 @@
 
 二进制发行以 [GitHub Releases](https://github.com/joe-ieta/OpenCode.My/releases) 的完整资产为准。自 2026-11-02 起，所有平台仅使用本仓库 GitHub 的完整安装包与更新清单；旧镜像和分卷流程已停用。源码标签只证明提交已标记，不代表为该版本构建或上传了安装包。环境准备、构建和排障见 [发布环境与多架构构建](../KB/release-environment.md)。
 
+## 2026-11-30 · OpenCode My 2.4.3-my 0.2.1 正式版
+
+- 本版开启 `0.2` 系列，发布 Session Go 初版。Go 通过 `session.generate` 引用主会话上下文并支持多轮追问，使用独立问答历史，支持按会话选择模型、收起保留草稿、模态放大和清空。
+- 发行标签和三个构建目标使用 `673f144d63fdafb5f433fb3ecbedeb9278342599`。Windows x64 与 Linux x64、arm64 共五个安装包均使用候选版模型快照，并已核对包内版本、架构、更新清单及 SHA-256。[GitHub 正式版](https://github.com/joe-ieta/OpenCode.My/releases/tag/v2.4.3-my-0.2.1) · [已通过 Windows 人工验收的候选版](https://github.com/joe-ieta/OpenCode.My/releases/tag/v2.4.3-my-0.1.37-rc)
+
 ## 2026-11-20 源码同步与审核回迁
 
 - 本机 `dev-my` 从 `0deac1b4aa` 快进到 `origin/dev-my@61e1b94c23`，拉取 19 个提交；随后合入官方 `upstream/dev@c98608c513` 的 72 个提交，保留维护分支历史。

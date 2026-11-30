@@ -89,7 +89,7 @@ flowchart TD
 
 ```bash
 # 分配新的候选版本并构建当前主机架构
-bun run release:desktop:my --series=0.1
+bun run release:desktop:my --series=0.2
 
 # 只构建 arm64
 bun run release:desktop:my --version=2.3.0-my-0.1.26-rc --arch=arm64
@@ -274,7 +274,7 @@ bun run check
 ```powershell
 bun install --frozen-lockfile
 bun run check
-bun run release:desktop:my --series=0.1
+bun run release:desktop:my --series=0.2
 ```
 
 产物：`dist/releases/v<version>/`，包含 NSIS 安装包、`latest.yml`、单架构 `SHA256SUMS` 和 `build.json`。
@@ -358,7 +358,7 @@ Windows 和 Linux 在不同文件系统构建，需要把 Linux 产物复制到 
 
 ## 7. 发布流程
 
-桌面版本规则见 [项目顶层约束](../../../AGENTS.md#desktop-release-versions-dev-my)。先拉取 `origin` 标签，再用 `--series=<n1>.<n2>` 分配候选版本。`n3` 在同一 fork 系列内递增，即使上游版本变化也继续计数。计数包含本地预留、已有构建输出及已拉取标签。当前系列是 `0.1`，历史 `.24` 对应旧格式的 `v2.3.0-my.0.1.24`；新的 tag 使用 `-my-` 分隔符（如 `v2.3.0-my-0.1.26`），展示文本使用空格（`v2.3.0-my 0.1.26`），因为 Git ref 不允许空格。历史标签继续保留。
+桌面版本规则见 [项目顶层约束](../../../AGENTS.md#desktop-release-versions-dev-my)。先拉取 `origin` 标签，再用 `--series=<n1>.<n2>` 分配候选版本。`n3` 在同一 fork 系列内递增，即使上游版本变化也继续计数。计数包含本地预留、已有构建输出及已拉取标签。当前系列是 `0.2`。在旧 `0.1` 系列中，历史 `.24` 对应旧格式的 `v2.3.0-my.0.1.24`；新的 tag 使用 `-my-` 分隔符（如 `v2.3.0-my-0.1.26`），展示文本使用空格（`v2.3.0-my 0.1.26`），因为 Git ref 不允许空格。历史标签继续保留。
 
 候选版始终以预发行公开。仅在明确批准发为 Latest 时，使用 `--stable --version=<无 -rc 的完整版本>` 按正式版本号重建，再用独立正式标签发布。不要用候选包充当正式包。Windows 和 Linux 补建时共用同一源码和模型快照。GitHub Latest 由发布时显式设置。
 
