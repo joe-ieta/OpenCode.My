@@ -1731,6 +1731,8 @@ export const dict = {
   "sidebar.session.turns": "回合數：{{count}}",
   "sidebar.session.context": "上下文：{{used}} 個 token",
   "sidebar.session.cost": "費用：{{cost}}",
+  "sidebar.session.usage.one": "{{turns}} 回合 · {{tokens}} tokens · {{cost}}",
+  "sidebar.session.usage.other": "{{turns}} 回合 · {{tokens}} tokens · {{cost}}",
   "sidebar.running.title": "執行中的工作階段",
   "sidebar.running.empty": "沒有正在執行的工作階段",
   "sidebar.running.background": "背景工作",

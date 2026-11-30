@@ -611,7 +611,7 @@ impl Run {
                 limit: Some(200),
                 order: cursor.is_none().then_some(MessageListInputOrder::Desc),
                 cursor: cursor.clone(),
-                r#type: None,
+                ..MessageListInput::default()
             };
             let page = async { self.input.client.json::<Value>(Client::message_list_call(&input)?).await }
                 .await

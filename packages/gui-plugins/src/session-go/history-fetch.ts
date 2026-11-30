@@ -15,11 +15,13 @@ export type HistoryClient = {
         order?: "asc" | "desc"
         cursor?: string
         type?: SessionMessageInfo["type"]
+        count?: boolean
       },
       options?: { signal?: AbortSignal },
     ): Promise<{
       data: readonly SessionMessageInfo[]
       cursor: { next?: string | null }
+      count?: number | null
     }>
   }
 }
@@ -41,6 +43,16 @@ export function readHistoryPage(
   return input.client.message.list(query, {
     signal: AbortSignal.any([input.signal, AbortSignal.timeout(HISTORY_REQUEST_TIMEOUT_MS)]),
   })
+}
+
+/** The number of delivered user messages, without reading their pages. */
+export async function loadTurnCount(input: { sessionID: string; client: HistoryClient; signal: AbortSignal }) {
+  const page = await input.client.message.list(
+    { sessionID: input.sessionID, type: "user", limit: 1, count: true },
+    { signal: AbortSignal.any([input.signal, AbortSignal.timeout(HISTORY_REQUEST_TIMEOUT_MS)]) },
+  )
+
+  return page.count ?? 0
 }
 
 /**

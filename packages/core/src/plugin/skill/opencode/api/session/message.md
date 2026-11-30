@@ -8,13 +8,14 @@ Returns: `{ data: Session.Message.Info }`
 
 ## GET /api/session/{sessionID}/message
 
-List a session's messages, optionally filtered by type. Follow cursor.next or cursor.previous with the same type filter. Items still in the inbox aren't included.
+List a session's messages, optionally filtered by type. Follow cursor.next or cursor.previous with the same type filter. Items still in the inbox aren't included. Set count=true to also return how many messages match the filters.
 
 Parameters:
 - `limit?: string` Maximum number of messages to return. When omitted, the endpoint returns its default page size.
 - `order?: "asc" | "desc"` Message order for the first page. Use desc for newest first or asc for oldest first.
 - `cursor?: string` Opaque pagination cursor returned as cursor.previous or cursor.next in the previous response. Do not combine with order.
 - `type?: "agent-switched" | "model-switched" | "location-switched" | "user" | "synthetic" | "system" | "skill" | "shell" | "assistant" | "compaction" | "idle"` Filter by message type before pagination. When omitted, all message types are returned. Pass the same type when following cursors.
+- `count?: "true" | "false"` Include the total number of messages matching the filters in count. Defaults to false.
 
 Returns: `SessionMessagesResponse`
 
@@ -43,5 +44,5 @@ Returns: `SessionMessagesResponse`
 - `Session.Message.System`: `{ id: string; metadata?: Record<string, unknown>; time: { created }; type: "system"; text: string; description?: string }`
 - `Session.Message.User`: `{ id: string; metadata?: Record<string, unknown>; time: { created }; text: string; files?: Prompt.FileAttachment[]; agents?: Prompt.AgentAttachment[]; skills?: Prompt.SkillAttachment[]; type: "user" }`
 - `Session.StructuredError`: `{ type: string; message: string; status?: number; response?: { body }; retryAfterMs?: number }`
-- `SessionMessagesResponse`: `{ data: Session.Message.Info[]; cursor: { previous, next } }`
+- `SessionMessagesResponse`: `{ data: Session.Message.Info[]; cursor: { previous, next }; count?: number }`
 - `TokenUsage.Info`: `{ input: number; output: number; reasoning: number; cache: { read, write } }`

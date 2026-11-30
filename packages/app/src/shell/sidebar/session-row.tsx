@@ -2,11 +2,11 @@ import { renameIndexedSession } from "@/runtime/server/session-queries"
 import { Menu } from "@opencode/ui/menu"
 import { useGlobal } from "@/runtime/server/runtime"
 import { createSessionBranches } from "@/shell/sessions/branches"
-import { sessionLastRunLabel } from "@/shell/titlebar/tab-title"
+import { sessionTimelineLabel } from "@/shell/titlebar/tab-title"
 import { lastAssistantWithUsage } from "@opencode/client/solid"
 import { pathKey } from "@/workspaces/path-key"
 import { createSessionExporter } from "@/session/commands/export-session"
-import { createEffect, createMemo, createResource, onCleanup, Show } from "solid-js"
+import { createEffect, createMemo, createResource, createSignal, onCleanup, Show } from "solid-js"
 import { useSortable } from "@dnd-kit/solid/sortable"
 import { tabHref, type SessionTab, type Tab } from "@/shell/tabs/tabs"
 import { ServerConnection, useServers } from "@/runtime/server/registry"
@@ -86,6 +86,33 @@ function SessionTabSlot(props: {
     )
   })
 
+  // The transcript keeps only its newest page, so the hint reads the session's full user turn count.
+  const [turnsRequest, setTurnsRequest] = createSignal<{ sessionID: string; ctx: ServerCtx }>()
+  const [turns] = createResource(turnsRequest, async (request) => {
+    const page = await request.ctx.sdk.api.message.list({
+      sessionID: request.sessionID,
+      type: "user",
+      limit: 1,
+      count: true,
+    })
+
+    return { sessionID: request.sessionID, count: page.count ?? 0 }
+  })
+
+  const loadTurns = () => {
+    const value = entry()
+
+    if (!value || value.ctx.sdk.connection.status() !== "connected") return
+    setTurnsRequest({ sessionID: value.session.id, ctx: value.ctx })
+  }
+
+  const turnsCount = () => {
+    const loaded = turns.state === "ready" || turns.state === "refreshing" ? turns.latest : undefined
+
+    if (!loaded || loaded.sessionID !== props.session?.id) return
+    return loaded.count > 0 ? loaded.count : undefined
+  }
+
   // What the hint says about this session: user turns, the context its latest step filled, and its cost.
   const previewStats = createMemo(() => {
     const value = entry()
@@ -103,7 +130,7 @@ function SessionTabSlot(props: {
       : undefined
 
     return {
-      turns: messages.filter((message) => message.type === "user").length || undefined,
+      turns: turnsCount(),
       context,
       cost: value.ctx.data.session.cost(value.session.id),
     }
@@ -162,7 +189,7 @@ function SessionTabSlot(props: {
         closeLabel={props.closeLabel}
         closeMenuLabel={props.closeLabel ?? language.t("common.close")}
         previewDetails={() => ({
-          lastRun: sessionLastRunLabel(props.session?.time, language),
+          lastRun: sessionTimelineLabel(props.session, language),
           branch: branch(),
           worktree: worktree(),
           stats: previewStats(),
@@ -170,7 +197,10 @@ function SessionTabSlot(props: {
         onPreviewOpenChange={(open) => {
           const value = entry()
 
-          if (open && value) branches.load([value])
+          if (open && value) {
+            branches.load([value])
+            loadTurns()
+          }
         }}
         exportMenuItem={() => (
           <Menu.Item

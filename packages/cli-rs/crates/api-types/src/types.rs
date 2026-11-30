@@ -5283,6 +5283,7 @@ pub struct MessageListInput {
     pub order: Option<MessageListInputOrder>,
     pub cursor: Option<String>,
     pub r#type: Option<MessageListInputType>,
+    pub count: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -5297,6 +5298,8 @@ pub struct SessionMessagesResponseCursor {
 pub struct SessionMessagesResponse {
     pub data: Vec<SessionMessageInfo>,
     pub cursor: SessionMessagesResponseCursor,
+    #[serde(default, deserialize_with = "crate::de::double_option", skip_serializing_if = "Option::is_none")]
+    pub count: Option<Option<i64>>,
 }
 
 /// Output of `Client::message_list`.

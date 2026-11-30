@@ -73,18 +73,28 @@ it.live("filters message types before paginating in either direction through the
         const previous = await fixture.api.message.list({ ...input, cursor: second.cursor.previous })
         expect(previous.data).toEqual(first.data)
         const end = await fixture.api.message.list({ ...input, cursor: second.cursor.next })
-        expect(end).toEqual({ data: [], cursor: { previous: null, next: null } })
+        expect(end).toEqual({ data: [], cursor: { previous: null, next: null }, count: null })
       }
       expect((await fixture.api.message.list({ sessionID: fixture.sessionID, type: "compaction" })).data).toEqual([
         messages[4],
       ])
       expect(
-        (await fixture.api.message.list({ sessionID: fixture.sessionID, type: "assistant", limit: 1 })).data,
-      ).toEqual([messages[1]])
+        await fixture.api.message.list({ sessionID: fixture.sessionID, type: "assistant", limit: 1, count: true }),
+      ).toMatchObject({ count: 1, data: [messages[1]] })
       expect((await fixture.api.message.list({ sessionID: fixture.sessionID, type: "idle" })).data).toEqual([
         messages[8],
       ])
       expect((await fixture.api.message.list({ sessionID: fixture.sessionID, type: "shell" })).data).toEqual([])
+      expect(
+        await fixture.api.message.list({ sessionID: fixture.sessionID, type: "user", limit: 1, count: true }),
+      ).toMatchObject({ count: 4, data: [messages[7]] })
+      expect((await fixture.api.message.list({ sessionID: fixture.sessionID, type: "shell", count: true })).count).toBe(
+        0,
+      )
+      expect((await fixture.api.message.list({ sessionID: fixture.sessionID, count: true })).count).toBe(
+        messages.length,
+      )
+      expect((await fixture.api.message.list({ sessionID: fixture.sessionID })).count).toBeNull()
     })
   }),
 )

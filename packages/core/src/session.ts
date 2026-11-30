@@ -152,6 +152,10 @@ export interface Interface {
   readonly messages: (
     input: SessionStore.MessagesInput,
   ) => Effect.Effect<SessionMessage.Info[], NotFoundError | MessageDecodeError>
+  /** Number of stored messages matching the session and optional type, regardless of pagination. */
+  readonly messageCount: (
+    input: SessionStore.MessagesCountInput,
+  ) => Effect.Effect<number, NotFoundError>
   readonly message: (input: {
     sessionID: SessionSchema.ID
     messageID: SessionMessage.ID
@@ -461,6 +465,10 @@ const layer = Layer.effect(
       messages: Effect.fn("Session.messages")(function* (input) {
         yield* result.get(input.sessionID)
         return yield* store.messages(input)
+      }),
+      messageCount: Effect.fn("Session.messageCount")(function* (input) {
+        yield* result.get(input.sessionID)
+        return yield* store.messageCount(input)
       }),
       message: (input) => sessions.forSession(input.sessionID).message(input.messageID),
       messagesWithRefs: Effect.fn("Session.messagesWithRefs")(function* (input) {

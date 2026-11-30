@@ -23,6 +23,7 @@ import type definition from "./index"
 import type { HistoryTurn } from "./panel/history"
 import { recentTurns } from "./panel/last-turn"
 import { formatTurnDuration } from "./panel/turn-format"
+import { loadTurnCount } from "./history-fetch"
 import { createGoChat } from "./chat-model"
 import { floatingLayout } from "./floating-layout"
 import { uuid } from "@opencode/util/uuid"
@@ -124,6 +125,8 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
     const [mounted, setMounted] = createSignal(false)
     const [openToken, setOpenToken] = createSignal(0)
     const [hintOpen, setHintOpen] = createSignal(false)
+    const [turnTotal, setTurnTotal] = createSignal<{ sessionID: string; count: number }>()
+    let turnTotalController: AbortController | undefined
 
     const recent = createMemo(() => {
       if (!hintOpen()) return []
@@ -132,6 +135,43 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
 
       return id ? recentTurns(props.session.server.data.session.message.list(id), 3) : []
     })
+
+    const total = () => {
+      const value = turnTotal()
+
+      return value?.sessionID === props.session.id && value.count > 0 ? value.count : undefined
+    }
+
+    const loadTotal = () => {
+      const id = props.session.id
+
+      if (!id) return
+      turnTotalController?.abort()
+      const controller = new AbortController()
+      turnTotalController = controller
+      void loadTurnCount({ sessionID: id, client: props.session.server.client, signal: controller.signal })
+        .then((count) => {
+          if (!controller.signal.aborted) setTurnTotal({ sessionID: id, count })
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setTurnTotal(undefined)
+        })
+    }
+
+    onCleanup(() => turnTotalController?.abort())
+
+    const showHint = () => {
+      setHintOpen(true)
+      loadTotal()
+    }
+
+    const hintTitle = () => {
+      const count = total()
+
+      return count === undefined
+        ? ctx.t("fab.recentInputs", { count: recent().length })
+        : ctx.plural("fab.recentInputsTotal", count, { shown: recent().length, total: count })
+    }
 
     const [docked, setDocked] = createSignal<{ top: number; left: number; width: number; height: number }>()
     let fab: HTMLDivElement | undefined
@@ -345,9 +385,9 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
                 data-component="session-go-fab"
                 data-opened={opened() ? "" : undefined}
                 style={{ position: "fixed", top: position().top + "px", left: position().left + "px" }}
-                onPointerEnter={() => setHintOpen(true)}
+                onPointerEnter={showHint}
                 onPointerLeave={() => setHintOpen(false)}
-                onFocusIn={() => setHintOpen(true)}
+                onFocusIn={showHint}
                 onFocusOut={() => setHintOpen(false)}
               >
                 <Tooltip
@@ -359,9 +399,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
                         when={recent().length > 0}
                         fallback={<span class="text-12-regular text-text-strong">{ctx.t("fab.clickToOpen")}</span>}
                       >
-                        <p class="mb-2 text-11-regular text-text-muted">
-                          {ctx.t("fab.recentInputs", { count: recent().length })}
-                        </p>
+                        <p class="mb-2 text-11-regular text-text-muted">{hintTitle()}</p>
                         <div class="flex flex-col gap-2">
                           <For each={recent().toReversed()}>
                             {(turn) => (

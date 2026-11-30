@@ -1022,12 +1022,17 @@ test("recent sessions keep metadata changes in place, advance on completion, and
   await tab.hover()
   const preview = page.locator('[data-component="session-tab-popover"]')
   await expect(preview).toContainText(b.title)
-  await expect(preview).toContainText("Last run ended:")
   await expect(preview).toContainText("Branch: task-branch")
   await expect(preview).toContainText(`Worktree: ${worktree}`)
-  // The hint reads the run as a day, not a full timestamp.
+  // The hint reads the run as a day, not a full timestamp, on the session timeline line.
+  const createdLabel = new Intl.DateTimeFormat("en-US", {
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(ended - 10000))
   await expect(preview).toContainText(
-    `Last run ended: ${new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(ended)}`,
+    `${createdLabel} → ${new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(ended)} · —`,
   )
   await expect.poll(() => loaded.includes(a.id)).toBe(true)
   await workspace.push([
@@ -1058,7 +1063,9 @@ test("the Side bar hint reads the session's turns, context and cost", async ({ p
   const ended = 1700000100000
   await mockWorkspace(page, {
     name: "Hint stats",
-    sessions: [{ ...a, time: { created: ended - 10000, updated: ended, idle: ended } }],
+    sessions: [
+      { ...a, time: { created: ended - 3600000, updated: ended, idle: ended, busy: ended - 192000 } },
+    ],
     pageMessages: (sessionID) => ({
       items:
         sessionID === a.id
@@ -1079,6 +1086,8 @@ test("the Side bar hint reads the session's turns, context and cost", async ({ p
             ]
           : [],
     }),
+    // The transcript page holds two user turns; the server's session-wide count is larger.
+    messageCount: ({ type }) => (type === "user" ? 12 : 3),
     seed: { tabs: [a.id], settings: { appearance: { tabLayout: "sidebar" } } },
   })
   await page.goto(sessionHref(a.id))
@@ -1086,9 +1095,16 @@ test("the Side bar hint reads the session's turns, context and cost", async ({ p
   const sidebar = page.locator('[data-slot="vertical-tabs-sidebar"]')
   await sidebar.locator(`[data-titlebar-tab-slot]:has(a[href="${sessionHref(a.id)}"])`).hover()
   const preview = page.locator('[data-component="session-tab-popover"]')
-  await expect(preview).toContainText("Turns: 2")
-  await expect(preview).toContainText("Context: 1.5K tokens")
-  await expect(preview).toContainText("Cost: $0.00")
+  await expect(preview).toContainText("12 turns · 1.5K tokens · $0.00")
+  const createdLabel = new Intl.DateTimeFormat("en-US", {
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(ended - 3600000))
+  await expect(preview).toContainText(
+    `${createdLabel} → ${new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(ended)} · 3m12s`,
+  )
 })
 
 test("sidebar loads history before Home mounts and shares live additions and removals", async ({ page }) => {

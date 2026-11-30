@@ -651,6 +651,9 @@ pub fn message_list(input: &MessageListInput) -> Call<MessageListOutput> {
     if let Some(value) = &input.r#type {
         call.query("type", value);
     }
+    if let Some(value) = &input.count {
+        call.query("count", value);
+    }
     call
 }
 
@@ -2694,6 +2697,7 @@ pub fn probe(name: &str, input: &serde_json::Value) -> Option<Result<Call<serde_
                 order: field(input, "order")?,
                 cursor: field(input, "cursor")?,
                 r#type: field(input, "type")?,
+                count: field(input, "count")?,
             })
             .cast())
         })()),

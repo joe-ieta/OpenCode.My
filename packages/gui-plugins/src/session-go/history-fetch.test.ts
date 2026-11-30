@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { SessionMessageInfo } from "@opencode/client/promise"
-import { loadFullHistory, type HistoryClient } from "./history-fetch"
+import { loadFullHistory, loadTurnCount, type HistoryClient } from "./history-fetch"
 
 const message = (id: string, created: number) =>
   ({ id, type: "user", text: id, time: { created } }) satisfies SessionMessageInfo
@@ -24,6 +24,38 @@ function client(pages: ReturnType<typeof page>[], calls: unknown[] = []): Histor
     },
   }
 }
+
+describe("loadTurnCount", () => {
+  test("reads the session's user turn count without paging history", async () => {
+    const calls: unknown[] = []
+    const api: HistoryClient = {
+      message: {
+        list: async (input) => {
+          calls.push(input)
+
+          return { data: [], cursor: { next: null }, count: 12 }
+        },
+      },
+    }
+
+    expect(
+      await loadTurnCount({ sessionID: "ses_1", client: api, signal: new AbortController().signal }),
+    ).toBe(12)
+    expect(calls[0]).toMatchObject({ sessionID: "ses_1", type: "user", limit: 1, count: true })
+  })
+
+  test("returns zero when the server does not report a count", async () => {
+    const api: HistoryClient = {
+      message: {
+        list: async () => ({ data: [], cursor: { next: null } }),
+      },
+    }
+
+    expect(
+      await loadTurnCount({ sessionID: "ses_1", client: api, signal: new AbortController().signal }),
+    ).toBe(0)
+  })
+})
 
 describe("loadFullHistory", () => {
   test("pages newest-first and returns ascending unique messages", async () => {

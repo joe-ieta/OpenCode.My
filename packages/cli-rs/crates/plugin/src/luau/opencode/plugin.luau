@@ -4347,6 +4347,7 @@ export type SessionMessagesResponse = {
         previous: string?,
         next: string?,
     },
+    count: number?,
 }
 
 export type SessionMetadata = { [string]: any }
@@ -6002,6 +6003,7 @@ export type Client = {
             order: ("asc" | "desc")?,
             cursor: string?,
             type: ("agent-switched" | "model-switched" | "location-switched" | "user" | "synthetic" | "system" | "skill" | "shell" | "assistant" | "compaction" | "idle")?,
+            count: boolean?,
         }) -> (SessionMessagesResponse?, string?),
     },
     model: {

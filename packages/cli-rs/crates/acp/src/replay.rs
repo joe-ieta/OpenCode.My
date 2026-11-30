@@ -53,7 +53,7 @@ async fn list(client: &Client, session_id: &str, cursor: Option<&str>) -> Result
         limit: Some(PAGE_SIZE),
         order: cursor.is_none().then_some(MessageListInputOrder::Asc),
         cursor: cursor.map(str::to_owned),
-        r#type: None,
+        ..MessageListInput::default()
     };
     let call = Client::message_list_call(&input).map_err(|error| classify(&error))?;
     client.json::<Value>(call).await.map_err(|error| classify(&error))

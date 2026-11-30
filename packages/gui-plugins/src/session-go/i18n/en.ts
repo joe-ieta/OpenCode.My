@@ -52,6 +52,8 @@ export default {
   "fab.open": "Open Session Go panel",
   "fab.close": "Close Session Go panel",
   "fab.recentInputs": "Recent {{count}} turns",
+  "fab.recentInputsTotal.one": "Recent {{shown}} of {{total}} turn",
+  "fab.recentInputsTotal.other": "Recent {{shown}} of {{total}} turns",
   "fab.clickToOpen": "Click to open Session Go",
   "fab.clickToClose": "Click to close Session Go",
   "command.open": "Open Session Go",

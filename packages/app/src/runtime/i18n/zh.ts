@@ -439,6 +439,8 @@ export const dict = {
   "sidebar.session.turns": "轮次：{{count}}",
   "sidebar.session.context": "上下文：{{used}} tokens",
   "sidebar.session.cost": "费用：{{cost}}",
+  "sidebar.session.usage.one": "{{turns}} 轮 · {{tokens}} tokens · {{cost}}",
+  "sidebar.session.usage.other": "{{turns}} 轮 · {{tokens}} tokens · {{cost}}",
   "sidebar.running.title": "运行中的会话",
   "sidebar.running.empty": "没有正在运行的会话",
   "sidebar.running.disconnected": "部分服务器已断开连接",
