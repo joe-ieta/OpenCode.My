@@ -1827,6 +1827,8 @@ export const dict = {
   "settings.plugins.updating": "正在更新",
   "settings.plugins.update.label": "更新 {{name}}",
   "settings.helpFeedback": "帮助与反馈",
+  "deepLink.open.prompt": "提示词",
+
   "project.browse.title": "浏览项目",
   "project.browse.history": "查看会话历史…",
   "project.browse.back": "返回项目列表",

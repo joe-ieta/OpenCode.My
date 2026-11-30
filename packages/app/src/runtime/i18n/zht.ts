@@ -1821,6 +1821,8 @@ export const dict = {
   "settings.plugins.update.label": "更新 {{name}}",
   "settings.helpFeedback": "說明與意見回饋",
   "settings.general.row.interfaceMode.sidebar": "側邊欄",
+  "deepLink.open.prompt": "提示詞",
+
   "project.browse.title": "瀏覽專案",
   "project.browse.history": "檢視工作階段歷史…",
   "project.browse.back": "返回專案清單",
