@@ -1,4 +1,5 @@
 import { Plugin, Store } from "@opencode/plugin/gui"
+import { builtinCatalog } from "@opencode/plugin/gui/builtin"
 import en from "./i18n/en"
 import {
   CandidateCacheSchema,
@@ -19,5 +20,9 @@ export default Plugin.define({
     projectGoals: Store.global(ProjectGoalsSchema, initialProjectGoals),
     chat: Store.session(ChatData, { draft: "", turns: [] }),
   },
-  i18n: { en },
+  i18n: builtinCatalog({
+    en,
+    zh: () => import("./i18n/zh"),
+    zht: () => import("./i18n/zht"),
+  }),
 })

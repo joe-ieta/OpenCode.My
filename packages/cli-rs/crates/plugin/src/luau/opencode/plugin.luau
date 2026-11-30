@@ -1993,7 +1993,7 @@ export type ConfigInfoEncoded = {
         artifacts: boolean?,
         console_watches: boolean?,
         openai_compatible_discovery: boolean?,
-        recommended_api: boolean?,
+        model_speeds: boolean?,
         full_codemode: boolean?,
         codemode_agents: boolean?,
         machines: boolean?,
@@ -3154,14 +3154,20 @@ export type MachineStatus = ({
     type: "online",
     os: string,
     arch: string,
-    connection: {
-        kind: ("websocket" | "iroh"),
-        path: ("direct" | "relayed")?,
-        rtt: (number | ("Infinity" | "-Infinity" | "NaN"))?,
-    }?,
+    connection: MachineTransport?,
 } | {
     type: "incompatible",
     reason: MachineRefusal,
+})
+
+export type MachineTransport = ({
+    type: "websocket",
+} | {
+    type: "iroh",
+    route: {
+        path: ("direct" | "relayed"),
+        rtt: (number | ("Infinity" | "-Infinity" | "NaN")),
+    }?,
 })
 
 export type McpLocalConfigEncoded = {

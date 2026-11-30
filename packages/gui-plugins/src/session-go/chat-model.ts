@@ -53,7 +53,7 @@ export function createGoChat(session: () => MountedSession) {
   )
 
   // Resource handles only; the machine owns request identity and every terminal state.
-  const requests = new Map<string, { controller: AbortController; timer: ReturnType<typeof setTimeout> }>()
+  const requests = new Map<string, AbortController>()
 
   const dispatch = (event: ChatEvent) => {
     const previous = state()
@@ -63,14 +63,10 @@ export function createGoChat(session: () => MountedSession) {
     setState(next)
 
     if (previous.status === "running") {
-      const request = requests.get(previous.id)
+      const controller = requests.get(previous.id)
       requests.delete(previous.id)
 
-      if (request) {
-        clearTimeout(request.timer)
-
-        if (event.type !== "succeeded") request.controller.abort()
-      }
+      if (controller && event.type !== "succeeded") controller.abort()
     }
 
     return true
@@ -83,10 +79,9 @@ export function createGoChat(session: () => MountedSession) {
     const target = session()
     const saved = ctx.stores.chat(target)
     const controller = new AbortController()
-    requests.set(id, {
-      controller,
-      timer: setTimeout(() => dispatch({ type: "failed", id, reason: "timeout" }), 300_000),
-    })
+    // No fixed overall timeout: the main session has none either. The provider transport owns header and idle
+    // timeouts, and the user can cancel from the panel; a 5 minute cap here made slow reasoning look like a model error.
+    requests.set(id, controller)
     target.server.client.session
       .generate(
         {
