@@ -1,9 +1,17 @@
 import { Session } from "@opencode/schema/session"
 import { SessionMessage } from "@opencode/schema/session-message"
 import { Location } from "@opencode/schema/location"
-import { Schema, Struct } from "effect"
+import { Schema, SchemaGetter, Struct } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
+import { NonNegativeInt } from "@opencode/schema/schema"
 import { InvalidCursorError, SessionNotFoundError, UnknownError } from "../errors.js"
+
+const BooleanFromString = Schema.Literals(["true", "false"]).pipe(
+  Schema.decodeTo(Schema.Boolean, {
+    decode: SchemaGetter.transform((value) => value === "true"),
+    encode: SchemaGetter.transform((value): "true" | "false" => (value ? "true" : "false")),
+  }),
+)
 
 // Keyed by message type so a new message type cannot be left out of the filter.
 const MessageTypes = {
@@ -38,6 +46,9 @@ export const SessionMessagesQuery = Schema.Struct({
   type: Schema.optional(Schema.Literals(Object.keys(MessageTypes) as ReadonlyArray<SessionMessage.Type>)).annotate({
     description:
       "Filter by message type before pagination. When omitted, all message types are returned. Pass the same type when following cursors.",
+  }),
+  count: BooleanFromString.pipe(Schema.optional).annotate({
+    description: "Include the total number of messages matching the filters in count. Defaults to false.",
   }),
 }).annotate({ identifier: "SessionMessagesQuery" })
 
@@ -88,10 +99,15 @@ const MessagesCursor = Schema.Struct({
   next: Schema.String.pipe(Schema.optional),
 })
 
+const MessagesCount = NonNegativeInt.annotate({
+  description: "Total number of messages matching the filters, present only when the request asks for count.",
+})
+
 /** Experimental: the `session.messages` response for clients that opt into `experimental-media-uri`. */
 export const SessionMediaMessagesResponse = Schema.Struct({
   data: Schema.Array(PublicMediaSessionMessage),
   cursor: MessagesCursor,
+  count: MessagesCount.pipe(Schema.optional),
 })
 
 /** Experimental: the `session.message` response for clients that opt into `experimental-media-uri`. */
@@ -105,6 +121,7 @@ export const MessageGroup = HttpApiGroup.make("server.message")
       success: Schema.Struct({
         data: Schema.Array(PublicSessionMessage),
         cursor: MessagesCursor,
+        count: MessagesCount.pipe(Schema.optional),
       }).annotate({ identifier: "SessionMessagesResponse" }),
       error: [InvalidCursorError, SessionNotFoundError, UnknownError],
     }).annotateMerge(
@@ -112,7 +129,7 @@ export const MessageGroup = HttpApiGroup.make("server.message")
         identifier: "session.message.list",
         summary: "Get session messages",
         description:
-          "List a session's messages, optionally filtered by type. Follow cursor.next or cursor.previous with the same type filter. Items still in the inbox aren't included.",
+          "List a session's messages, optionally filtered by type. Follow cursor.next or cursor.previous with the same type filter. Items still in the inbox aren't included. Set count=true to also return how many messages match the filters.",
       }),
     ),
   )

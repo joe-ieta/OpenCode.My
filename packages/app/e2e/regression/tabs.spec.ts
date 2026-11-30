@@ -1079,6 +1079,8 @@ test("the Side bar hint reads the session's turns, context and cost", async ({ p
             ]
           : [],
     }),
+    // The transcript page holds two user turns; the server's session-wide count is larger.
+    messageCount: ({ type }) => (type === "user" ? 12 : 3),
     seed: { tabs: [a.id], settings: { appearance: { tabLayout: "sidebar" } } },
   })
   await page.goto(sessionHref(a.id))
@@ -1086,7 +1088,7 @@ test("the Side bar hint reads the session's turns, context and cost", async ({ p
   const sidebar = page.locator('[data-slot="vertical-tabs-sidebar"]')
   await sidebar.locator(`[data-titlebar-tab-slot]:has(a[href="${sessionHref(a.id)}"])`).hover()
   const preview = page.locator('[data-component="session-tab-popover"]')
-  await expect(preview).toContainText("Turns: 2")
+  await expect(preview).toContainText("Turns: 12")
   await expect(preview).toContainText("Context: 1.5K tokens")
   await expect(preview).toContainText("Cost: $0.00")
 })

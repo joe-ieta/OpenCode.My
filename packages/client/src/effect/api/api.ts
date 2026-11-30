@@ -1491,10 +1491,12 @@ export type MessageListInput = {
     | "compaction"
     | "idle"
     | undefined
+  readonly count?: boolean | undefined
 }
 export type MessageListOutput = {
   readonly data: ReadonlyArray<SessionMessage.Info>
   readonly cursor: { readonly previous?: string | undefined; readonly next?: string | undefined }
+  readonly count?: number | undefined
 }
 export type MessageListOperation<E = never> = (input: MessageListInput) => Effect.Effect<MessageListOutput, E>
 

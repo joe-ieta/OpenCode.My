@@ -54,7 +54,7 @@
 "experimental.session.instructions.entry.put":{"sessionID":"s0","key":"s0","value":"any"},
 "experimental.session.instructions.entry.remove":{"sessionID":"s0","key":"s0"},
 "experimental.session.log":{"sessionID":"s0","after":2,"follow":true},
-"message.list":{"sessionID":"s0","limit":2,"order":"asc","cursor":"s1","type":"agent-switched"},
+"message.list":{"sessionID":"s0","limit":2,"order":"asc","cursor":"s1","type":"agent-switched","count":true},
 "model.list":{"location":{"directory":"s3"},"types":["chat"]},
 "model.default":{"location":{"directory":"s3"}},
 "experimental.generate.text":{"prompt":"s0","model":{"id":"s2","providerID":"s2","variant":"s2"}},

@@ -1,6 +1,6 @@
 export * as SessionStore from "./store.js"
 
-import { and, asc, desc, eq, gt, isNotNull, isNull, lt, notInArray, or, sql, type SQL } from "drizzle-orm"
+import { and, asc, count, desc, eq, gt, isNotNull, isNull, lt, notInArray, or, sql, type SQL } from "drizzle-orm"
 import { Context, Effect, Layer, Schema } from "effect"
 import { Project } from "@opencode/schema/project"
 import { Workspace } from "@opencode/schema/workspace"
@@ -52,10 +52,17 @@ export type MessagesInput = {
   }
 }
 
+export type MessagesCountInput = {
+  sessionID: Session.ID
+  type?: SessionMessage.Type
+}
+
 export interface Interface {
   readonly get: (sessionID: Session.ID) => Effect.Effect<Session.Info | undefined>
   readonly list: (input?: ListInput) => Effect.Effect<Session.Info[]>
   readonly messages: (input: MessagesInput) => Effect.Effect<SessionMessage.Info[], MessageDecodeError>
+  /** Number of stored messages matching the session and optional type, regardless of pagination. */
+  readonly messageCount: (input: MessagesCountInput) => Effect.Effect<number>
   readonly context: (sessionID: Session.ID) => Effect.Effect<SessionMessage.Info[], MessageDecodeError>
   /**
    * The newest completed, error-free assistant message above the sequence
@@ -197,6 +204,20 @@ const layer = Layer.effect(
         return (yield* SessionHistory.decodeMessageRows(db, yield* messageRows(input))).map((message) =>
           LiveToolMetadata.overlay(message),
         )
+      }),
+      messageCount: Effect.fn("SessionStore.messageCount")(function* (input) {
+        const row = yield* db
+          .select({ count: count() })
+          .from(SessionMessageTable)
+          .where(
+            and(
+              eq(SessionMessageTable.session_id, input.sessionID),
+              input.type === undefined ? undefined : eq(SessionMessageTable.type, input.type),
+            ),
+          )
+          .get()
+          .pipe(Effect.orDie)
+        return row?.count ?? 0
       }),
       messagesWithRefs: Effect.fn("SessionStore.messagesWithRefs")(function* (input) {
         return (yield* SessionHistory.decodeMessageRowsWithRefs(db, yield* messageRows(input))).map(

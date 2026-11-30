@@ -108,6 +108,9 @@ export interface MockServerConfig {
     items: SessionMessageInfo[]
     cursor?: string
   }
+  // Total messages matching a filter, independent of the page pageMessages returns. Defaults to every message
+  // pageMessages knows about for the session.
+  messageCount?: (input: { sessionID: string; type?: string }) => number
   vcs?: { current?: string; default: string } | ((directory: string) => { current?: string; default: string })
   branches?: (input: { directory: string; search?: string; limit?: number }) => string[] | Promise<string[]>
   // Initializes the mock project's VCS; without a handler this mutation answers 501.
@@ -1643,9 +1646,18 @@ function mockHandlers(
 
             if (cursor) state.cursors.set(cursor, pageData.cursor!)
 
+            const count =
+              ctx.query.count === "true"
+                ? (config.messageCount?.({ sessionID: ctx.params.sessionID, type: ctx.query.type }) ??
+                  config
+                    .pageMessages(ctx.params.sessionID, Number.MAX_SAFE_INTEGER)
+                    .items.filter((item) => ctx.query.type === undefined || item.type === ctx.query.type).length)
+                : undefined
+
             return {
               data: ctx.query.order === "asc" ? pageData.items : pageData.items.toReversed(),
               cursor: { next: cursor },
+              count,
             }
           })
         },

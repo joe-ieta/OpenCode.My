@@ -3202,6 +3202,7 @@ export type SessionTransferData = { info: SessionInfo; messages: Array<SessionMe
 export type SessionMessagesResponse = {
   data: Array<SessionMessageInfo>
   cursor: { previous?: string | null; next?: string | null }
+  count?: number | null
 }
 
 export type IntegrationInfo = {
@@ -4384,6 +4385,7 @@ export type MessageListInput = {
     | "compaction"
     | "idle"
     | undefined
+  readonly count?: boolean | undefined
 }
 
 export type MessageListOutput = SessionMessagesResponse

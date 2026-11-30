@@ -49,6 +49,11 @@ export const MessageHandler = HttpApiBuilder.group(Api, "server.message", (handl
           type: ctx.query.type,
           cursor: decoded ? { id: decoded.id, direction: decoded.direction } : undefined,
         }
+        const count = ctx.query.count
+          ? yield* session
+              .messageCount({ sessionID: ctx.params.sessionID, type: ctx.query.type })
+              .pipe(Effect.catchTag("Session.NotFoundError", missingSession))
+          : undefined
         const page = <Message extends { readonly id: SessionMessage.ID }>(messages: ReadonlyArray<Message>) => {
           const first = messages[0]
           const last = messages.at(-1)
@@ -58,6 +63,7 @@ export const MessageHandler = HttpApiBuilder.group(Api, "server.message", (handl
               previous: first ? cursor.encode(first, order, "previous") : undefined,
               next: last ? cursor.encode(last, order, "next") : undefined,
             },
+            count,
           }
         }
         if (wantsMediaRefs(ctx.request)) {

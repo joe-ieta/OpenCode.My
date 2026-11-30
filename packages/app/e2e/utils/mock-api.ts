@@ -41,6 +41,7 @@ const Query = Schema.Struct({
   path: Schema.optional(Schema.String),
   query: Schema.optional(Schema.String),
   type: Schema.optional(Schema.String),
+  count: Schema.optional(Schema.String),
   mode: Schema.optional(Schema.String),
   context: Schema.optional(Schema.String),
 })
