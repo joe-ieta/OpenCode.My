@@ -84,7 +84,8 @@ a {
   cursor: default;
 }
 
-#root:not([aria-hidden]) *[data-tauri-drag-region] {
+/* A dialog portals outside #root; while one is open, the native drag region must not capture its edge. */
+body:not(:has([data-dialog-layer])) #root:not([aria-hidden]) *[data-tauri-drag-region] {
   app-region: drag;
 }
 

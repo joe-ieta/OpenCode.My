@@ -691,6 +691,14 @@ test("Session Go maximizes as a modal and clears its private context without los
   await floating.getByRole("textbox", { name: "Ask Go", exact: true }).fill("Old private question")
   await floating.getByRole("button", { name: "Send", exact: true }).click()
   await expect(floating.getByText("Old Go answer", { exact: true })).toBeVisible()
+
+  // The shared model picker is a dialog, so it must sit above the floating Go window.
+  await floating.getByRole("button", { name: "Go model", exact: true }).click()
+  const floatingPicker = page.getByRole("dialog", { name: "Select model", exact: true })
+  await expect(floatingPicker).toBeVisible()
+  await floatingPicker.getByRole("button", { name: "Follow main session", exact: true }).click()
+  await expect(floatingPicker).toBeHidden()
+
   await floating.getByRole("button", { name: "Maximize Go chat", exact: true }).click()
   const modal = page.getByRole("dialog", { name: "Go chat", exact: true })
   const input = modal.getByRole("textbox", { name: "Ask Go", exact: true })
@@ -699,28 +707,28 @@ test("Session Go maximizes as a modal and clears its private context without los
   await expect(overview).toBeHidden()
   await expect(floating).toBeHidden()
 
-  const expectModalFit = (width: number) =>
+  const expectModalFit = (width: number, height: number) =>
     expect
       .poll(async () => {
-        const [rect, panel] = await Promise.all([
+        const [rect, composer] = await Promise.all([
           modal.boundingBox(),
-          page.locator('[data-slot="session-chat-panel"]').boundingBox(),
+          page.locator('[data-slot="composer-face"]:not([inert])').first().boundingBox(),
         ])
 
         return (
           !!rect &&
-          !!panel &&
-          Math.abs(rect.width - Math.min(width - 32, panel.width - 24)) < 2 &&
-          rect.height > 800 &&
+          !!composer &&
+          Math.abs(rect.width - composer.width) < 2 &&
+          Math.abs(rect.height - (height - 96)) < 2 &&
           Math.abs(rect.x + rect.width / 2 - width / 2) < 2 &&
-          Math.abs(rect.y + rect.height / 2 - 500) < 2
+          Math.abs(rect.y + rect.height / 2 - height / 2) < 2
         )
       })
       .toBe(true)
 
-  await expectModalFit(1440)
+  await expectModalFit(1440, 1000)
   await page.setViewportSize({ width: 1600, height: 1000 })
-  await expectModalFit(1600)
+  await expectModalFit(1600, 1000)
   await input.fill("A large conversation draft")
   await page.locator('[data-component="composer-editor"]').focus()
   await expect(input).toBeFocused()
