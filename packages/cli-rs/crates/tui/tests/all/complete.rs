@@ -683,7 +683,7 @@ fn frecency_file_is_shared_with_typescript() {
         &[&state, Path::new(DIRECTORY)],
         &json!(["src/main.rs", "README.md"]),
     );
-    assert_eq!(frequencies, json!({ (main.clone()): 3, (readme): 1 }));
+    assert_eq!(frequencies, json!({ (main.as_str()): 3, (readme): 1 }));
     let typescript = std::fs::read_to_string(state.join("frecency.jsonl")).unwrap();
     assert_eq!(typescript.lines().next(), rust.lines().nth(1));
     assert_eq!(typescript.lines().count(), 3, "{typescript}");
