@@ -19,7 +19,7 @@ fn fixtures() -> &'static Path {
 fn every_command() -> Vec<Vec<&'static Spec>> {
     fn visit(path: Vec<&'static Spec>, out: &mut Vec<Vec<&'static Spec>>) {
         out.push(path.clone());
-        for sub in path[path.len() - 1].commands {
+        for sub in path[path.len() - 1].commands.iter().filter(|sub| !sub.own) {
             visit(path.iter().copied().chain([sub]).collect(), out);
         }
     }
@@ -28,12 +28,18 @@ fn every_command() -> Vec<Vec<&'static Spec>> {
     out
 }
 
-/// `help` without the lines of opencode-native's own flags (`Flag::own`), which the TypeScript CLI does not have
-/// (`D01-no-plugins`). An own flag is no wider than the flags beside it, so the other lines keep their columns.
+/// `help` without the lines of opencode-native's own flags (`Flag::own`) and subcommands (`Spec::own`), which the
+/// TypeScript CLI does not have (`D01-no-plugins`). Each is no wider than its siblings, so the other lines keep their
+/// columns.
 fn typescript_view(help: &str) -> String {
     let own: Vec<String> = every_command()
         .iter()
-        .flat_map(|path| path[path.len() - 1].flags().filter(|flag| flag.own).map(|flag| format!("  --{} ", flag.name)))
+        .flat_map(|path| {
+            let spec = path[path.len() - 1];
+            let flags = spec.flags().filter(|flag| flag.own).map(|flag| format!("  --{} ", flag.name));
+            let subs = spec.commands.iter().filter(|sub| sub.own).map(|sub| format!("  {} ", sub.name));
+            flags.chain(subs)
+        })
         .collect();
     help.split_inclusive('\n').filter(|line| !own.iter().any(|own| strip(line).starts_with(own.as_str()))).collect()
 }
@@ -50,7 +56,8 @@ fn help_matches_the_typescript_cli() {
         } else {
             path[1..].iter().map(|spec| spec.name).collect::<Vec<_>>().join(".")
         };
-        let expected = std::fs::read_to_string(fixtures().join(format!("help/{file}.txt"))).unwrap();
+        let expected =
+            std::fs::read_to_string(fixtures().join(format!("help/{file}.txt"))).unwrap().replace("\r\n", "\n");
         let actual = typescript_view(&format!("{}\n", help::render(&path, PROGRAM, true)));
         assert!(actual == expected, "{name} --help:\n{}", lines_diff(&expected, &actual));
         let plain = typescript_view(&format!("{}\n", help::render(&path, PROGRAM, false)));

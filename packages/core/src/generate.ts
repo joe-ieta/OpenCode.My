@@ -2,12 +2,11 @@ export * as Generate from "./generate.js"
 
 import {
   ai,
+  AI,
   AIError,
-  DecisionClient,
-  ImageClient,
   LLMClient,
   Media,
-  VideoClient,
+  Message,
   type VideoAspectRatio,
   type VideoModel,
   type VideoStatus,
@@ -141,7 +140,7 @@ interface TextOptions {
 
 export class Service extends Context.Service<Service, Interface>()("@opencode/Generate") {}
 
-// Image and decision clients are built here, on the shared request executor, so only Generate depends on them.
+// The media client is built here, on the shared request executor, so only Generate depends on it.
 export const layer = Layer.effect(
   Service,
   Effect.gen(function* () {
@@ -149,9 +148,7 @@ export const layer = Layer.effect(
     const resolver = yield* ModelResolver.Service
     const models = yield* Model.Service
     const executor = yield* RequestExecutor.Service
-    const images = yield* ImageClient.Service
-    const decisionClient = yield* DecisionClient.Service
-    const videos = yield* VideoClient.Service
+    const media = yield* AI.Service
 
     const runText = Effect.fn("Generate.text")(function* (input: TextInput, options?: TextOptions) {
       const resolved = yield* resolver
@@ -166,13 +163,13 @@ export const layer = Layer.effect(
           prompt: input.prompt,
           maxTokens: options?.maxTokens,
           // Gateways require session attribution even for a stateless call; no Session is stored.
-          headers: { "x-opencode-session": SessionID.create() },
+          http: { headers: { "x-opencode-session": SessionID.create() } },
         }),
       )
       const response = yield* (options?.retry === false ? request : request.pipe(ModelRetry.retryOneShot)).pipe(
         Effect.mapError((error) => providerError(resolved.ref, error)),
       )
-      return response.text
+      return Message.text(response.message)
     })
 
     // A ref no model of this type has: another type's model (422) or no model at all (404).
@@ -210,7 +207,7 @@ export const layer = Layer.effect(
           resolution: input.resolution,
         })
         .pipe(
-          Effect.provideService(ImageClient.Service, images),
+          Effect.provideService(AI.Service, media),
           ModelRetry.retryOneShot,
           Effect.mapError((error) => providerError(input.model, error)),
         )
@@ -251,7 +248,7 @@ export const layer = Layer.effect(
           questions: input.questions,
         })
         .pipe(
-          Effect.provideService(DecisionClient.Service, decisionClient),
+          Effect.provideService(AI.Service, media),
           ModelRetry.retryOneShot,
           Effect.mapError((error) => providerError(input.model, error)),
         )
@@ -275,7 +272,7 @@ export const layer = Layer.effect(
         .pipe(Effect.mapError((error) => resolutionError(ref, "video", error)))
       if (!model) return yield* missing(ref, "video")
       return yield* run(model).pipe(
-        Effect.provideService(VideoClient.Service, videos),
+        Effect.provideService(AI.Service, media),
         Effect.mapError((error) => providerError(ref, error)),
       )
     })
@@ -331,7 +328,7 @@ export const layer = Layer.effect(
       },
     })
   }),
-).pipe(Layer.provide([ImageClient.layer, DecisionClient.layer, VideoClient.layer]))
+).pipe(Layer.provide(AI.layer))
 
 // Provider metadata may hold undefined fields, which the JSON response schema rejects.
 function plainJson(value: Record<string, unknown>): Record<string, unknown> {

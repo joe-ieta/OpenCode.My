@@ -2,10 +2,10 @@ export * as SessionGenerate from "./generate.js"
 
 import type { FileSystem } from "../filesystem.js"
 import {
+  ai,
   AIError,
   LLMClient,
-  LLMEvent,
-  LLMResponse,
+  type LLMEvent,
   Message,
   SystemPart,
   ToolChoice,
@@ -160,8 +160,11 @@ export const generate = Effect.fn("SessionGenerate.generate")(function* (input: 
         )
     const usage = SessionUsage.record(response.usage, prepared.model.cost)
     yield* bus.publish(SessionEvent.UsageRecorded, { sessionID: prepared.session.id, source: "generate", ...usage })
-    const call = input.output === undefined ? undefined : response.toolCalls.find((item) => item.name === OUTPUT_TOOL)
-    return { text: response.text, ...(call === undefined ? {} : { output: call.input }), ...usage }
+    const call =
+      input.output === undefined
+        ? undefined
+        : Message.toolCalls(response.message).find((item) => item.name === OUTPUT_TOOL)
+    return { text: Message.text(response.message), ...(call === undefined ? {} : { output: call.input }), ...usage }
   }).pipe(instances.provide(input.session))
 })
 
@@ -193,14 +196,13 @@ export const stream = Effect.fn("SessionGenerate.stream")(function* (input: Inpu
 
     type StreamState = {
       readonly events: LLMEvent[]
-      text: string
       emitted: boolean
       terminal: boolean
     }
     const output = (current: StreamState, events: ReadonlyArray<SessionGenerateEvent.StreamEvent>) =>
       [current, events] as const
     const attempt = (): Stream.Stream<SessionGenerateEvent.StreamEvent, never> => {
-      const state: StreamState = { events: [], text: "", emitted: false, terminal: false }
+      const state: StreamState = { events: [], emitted: false, terminal: false }
       return llm.stream(prepared.prepared.request, prepared.prepared.options).pipe(
         Stream.mapAccumEffect(
           () => state,
@@ -209,14 +211,13 @@ export const stream = Effect.fn("SessionGenerate.stream")(function* (input: Inpu
               current.events.push(event)
               if (event.type === "text-delta") {
                 if (!event.text) return output(current, [])
-                current.text += event.text
                 current.emitted = true
                 return output(current, [{ type: "text-delta", text: event.text }])
               }
               if (event.type !== "finish") return output(current, [])
               if (current.terminal) return output(current, [])
-              const response = LLMResponse.fromEvents(current.events)
-              const usage = SessionUsage.record(response?.usage ?? event.usage, prepared.model.cost)
+              const response = yield* ai.collect(Stream.fromIterable(current.events))
+              const usage = SessionUsage.record(response.usage ?? response.steps.at(-1)?.usage, prepared.model.cost)
               yield* bus.publish(SessionEvent.UsageRecorded, {
                 sessionID: prepared.session.id,
                 source: "generate",
@@ -224,7 +225,7 @@ export const stream = Effect.fn("SessionGenerate.stream")(function* (input: Inpu
               })
               current.terminal = true
               return output(current, [
-                { type: "finish", text: response?.text ?? current.text, tokens: usage.tokens, cost: usage.cost },
+                { type: "finish", text: Message.text(response.message), tokens: usage.tokens, cost: usage.cost },
               ])
             }),
         ),

@@ -75,7 +75,8 @@ export async function sandbox(env: Record<string, string> = {}): Promise<Sandbox
     keyof typeof dirs,
     string
   >
-  await Promise.all(Object.values(paths).map((dir) => mkdir(dir, { recursive: true })))
+  // Bun on Windows can fail when recursive mkdir calls create a shared parent concurrently.
+  for (const dir of Object.values(paths)) await mkdir(dir, { recursive: true })
   return {
     root,
     cwd: paths.work,
