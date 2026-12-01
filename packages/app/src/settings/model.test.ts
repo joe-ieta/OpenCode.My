@@ -6,6 +6,7 @@ import {
   settingsSchema,
   settingsPersistence,
   defaultSettings,
+  defaultSettingsFor,
   questionComposerAvailable,
   recentSessionsAvailable,
   resolveSidebarOrganize,
@@ -21,6 +22,14 @@ const schema = Persistence.withInitial(settingsPersistence, defaultSettings)
 const decode = Schema.decodeUnknownSync(schema)
 
 const encode = Schema.encodeSync(schema)
+
+describe("initial settings", () => {
+  test("a fresh desktop install starts in the Side bar while the web app keeps Top tabs", () => {
+    expect(defaultSettings.appearance.tabLayout).toBe("horizontal")
+    expect(defaultSettingsFor("web").appearance.tabLayout).toBe("horizontal")
+    expect(defaultSettingsFor("desktop").appearance.tabLayout).toBe("sidebar")
+  })
+})
 
 describe("settings timeline detail migration", () => {
   test("migrates saved switches and round trips the current settings", () => {

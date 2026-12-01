@@ -349,6 +349,16 @@ export const defaultSettings: Settings = {
   },
 }
 
+/** Fresh desktop installs start in the Side bar; the web app keeps its Top tabs default. */
+export function defaultSettingsFor(platform: "web" | "desktop"): Settings {
+  if (platform !== "desktop") return defaultSettings
+
+  return {
+    ...defaultSettings,
+    appearance: { ...defaultSettings.appearance, tabLayout: "sidebar" },
+  }
+}
+
 function withFallback<T>(read: () => T | undefined, fallback: T) {
   return createMemo(() => read() ?? fallback)
 }
@@ -377,9 +387,14 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
   name: "Settings",
   gate: false,
   init: () => {
-    const [store, setStore, , ready] = persisted({ key: "settings.v3" }, settingsPersistence, defaultSettings)
+    const platform = usePlatform()
+    const [store, setStore, , ready] = persisted(
+      { key: "settings.v3" },
+      settingsPersistence,
+      defaultSettingsFor(platform.platform),
+    )
 
-    const prototypes = recentSessionsAvailable(usePlatform().platform, import.meta.env.VITE_OPENCODE_CHANNEL)
+    const prototypes = recentSessionsAvailable(platform.platform, import.meta.env.VITE_OPENCODE_CHANNEL)
 
     const questionComposer = questionComposerAvailable(import.meta.env.VITE_OPENCODE_CHANNEL)
 
