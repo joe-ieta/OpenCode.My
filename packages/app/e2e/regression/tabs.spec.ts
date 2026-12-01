@@ -382,6 +382,36 @@ test("Side bar uses Home project menus and edits project settings", async ({ pag
   await expect(collapse).toBeFocused()
 })
 
+test("Side bar project menu starts a session in the selected clone", async ({ page }) => {
+  const canonical = "C:/OpenCode/clone-selection"
+  const clone = "C:/OpenCode/clone-selection-copy"
+  await mockWorkspace(page, {
+    name: "Clone selection",
+    directory: canonical,
+    project: { sandboxes: [clone] },
+    worktrees: [{ directory: canonical }, { directory: clone }],
+    seed: {
+      tabs: ["ses_clone_selection"],
+      settings: { appearance: { tabLayout: "sidebar" } },
+      storage: {
+        "opencode.global.dat:layout": { home: { selection: { server: SERVER, directory: clone } } },
+      },
+    },
+  })
+  const inventory = await holdRoute(page, /\/api\/worktree\?/)
+  await page.goto("/")
+  await inventory.arrived
+  inventory.release()
+  await expect(
+    page.locator('[data-component="home-project-row"]').filter({ hasText: "Clone selection" }),
+  ).toHaveAttribute("data-selected", "")
+  const sidebar = page.locator('[data-slot="vertical-tabs-sidebar"]')
+
+  await sidebar.getByRole("heading", { name: "Clone selection", exact: true }).click({ button: "right" })
+  await page.getByRole("menuitem", { name: "New session", exact: true }).click()
+  await expect(page.locator('[data-slot="new-session-location-path"]')).toHaveText(clone)
+})
+
 test("Side bar closes and reopens projects while preserving drafts and running sessions", async ({ page }) => {
   await mockWorkspace(page, {
     name: "ProjectManagement",
