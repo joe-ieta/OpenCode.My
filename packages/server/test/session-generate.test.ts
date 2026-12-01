@@ -11,6 +11,7 @@ import { Context, Effect, Layer } from "effect"
 import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { ServerFetch } from "../src/fetch"
+import { pluginsLoaded } from "./fixture/routes"
 
 it.live("overrides the generation model through HTTP without changing the Session model or messages", () =>
   Effect.gen(function* () {
@@ -102,6 +103,7 @@ it.live("streams generation over SSE without changing the Session model or messa
       model: main.ref,
       location: Location.Ref.make({ directory: AbsolutePath.make(directory.path) }),
     })
+    yield* pluginsLoaded(server.context, directory.path)
     const before = yield* sessions.messages({ sessionID: session.id })
     yield* llm.push(TestLLM.textWithUsage("Streamed answer", "stream", 10))
 
@@ -114,9 +116,9 @@ it.live("streams generation over SSE without changing the Session model or messa
         }),
       ),
     )
-    expect(response.status).toBe(200)
-    expect(response.headers.get("content-type")).toContain("text/event-stream")
     const body = yield* Effect.promise(() => response.text())
+    expect(response.status, response.ok ? undefined : body).toBe(200)
+    expect(response.headers.get("content-type")).toContain("text/event-stream")
     const events = body.split("\n\n").flatMap((block) =>
       block
         .split("\n")
