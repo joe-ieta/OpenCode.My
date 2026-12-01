@@ -388,10 +388,15 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
   gate: false,
   init: () => {
     const platform = usePlatform()
+
     const [store, setStore, , ready] = persisted(
       { key: "settings.v3" },
       settingsPersistence,
-      defaultSettingsFor(platform.platform, import.meta.env.OPENCODE_EXPERIMENTAL_DESKTOP_SIDEBAR_DEFAULT === true),
+      // The desktop define is a boolean, but the app's shared env typing also accepts the raw string.
+      defaultSettingsFor(
+        platform.platform,
+        Boolean(import.meta.env.OPENCODE_EXPERIMENTAL_DESKTOP_SIDEBAR_DEFAULT),
+      ),
     )
 
     const prototypes = recentSessionsAvailable(platform.platform, import.meta.env.VITE_OPENCODE_CHANNEL)
