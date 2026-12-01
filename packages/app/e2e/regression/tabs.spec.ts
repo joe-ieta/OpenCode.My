@@ -382,6 +382,158 @@ test("Side bar uses Home project menus and edits project settings", async ({ pag
   await expect(collapse).toBeFocused()
 })
 
+test("Side bar project menu starts a session in the selected clone", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"])
+  const canonical = "C:/OpenCode/clone-selection"
+  const clone = "C:/OpenCode/clone-selection-copy"
+  await mockWorkspace(page, {
+    name: "Clone selection",
+    directory: canonical,
+    project: { sandboxes: [clone] },
+    worktrees: [{ directory: canonical }, { directory: clone }],
+    seed: {
+      tabs: ["ses_clone_selection"],
+      settings: { appearance: { tabLayout: "sidebar" } },
+      storage: {
+        "opencode.global.dat:layout": { home: { selection: { server: SERVER, directory: clone } } },
+      },
+    },
+  })
+  const inventory = await holdRoute(page, /\/api\/worktree\?/)
+  await page.goto("/")
+  await inventory.arrived
+  inventory.release()
+  await expect(
+    page.locator('[data-component="home-project-row"]').filter({ hasText: "Clone selection" }),
+  ).toHaveAttribute("data-selected", "")
+  const sidebar = page.locator('[data-slot="vertical-tabs-sidebar"]')
+  const heading = sidebar.getByRole("heading", { name: "Clone selection", exact: true })
+
+  await heading.click({ button: "right" })
+  await page.getByRole("menuitem", { name: "Copy path", exact: true }).click()
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(clone)
+
+  await heading.click({ button: "right" })
+  await page.getByRole("menuitem", { name: "New session", exact: true }).click()
+  await expect(page.locator('[data-slot="new-session-location-path"]')).toHaveText(clone)
+})
+
+test("Side bar project header starts a session in the selected clone", async ({ page }) => {
+  const canonical = "C:/OpenCode/clone-header"
+  const clone = "C:/OpenCode/clone-header-copy"
+  await mockWorkspace(page, {
+    name: "Clone header",
+    directory: canonical,
+    project: { sandboxes: [clone] },
+    worktrees: [{ directory: canonical }, { directory: clone }],
+    seed: {
+      tabs: ["ses_clone_header"],
+      settings: { appearance: { tabLayout: "sidebar" } },
+      storage: {
+        "opencode.global.dat:layout": { home: { selection: { server: SERVER, directory: clone } } },
+      },
+    },
+  })
+  await page.goto("/")
+  const sidebar = page.locator('[data-slot="vertical-tabs-sidebar"]')
+  const heading = sidebar.getByRole("heading", { name: "Clone header", exact: true })
+
+  await heading.hover()
+  await sidebar.getByRole("button", { name: "New session in Clone header", exact: true }).click()
+  await expect(page.locator('[data-slot="new-session-location-path"]')).toHaveText(clone)
+})
+
+test("Side bar project actions ignore a Home selection from another server", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"])
+  const canonical = "C:/OpenCode/shared-clone"
+  const clone = "C:/OpenCode/shared-clone-copy"
+  await mockServers(page, {
+    [SERVER]: {
+      directory: canonical,
+      project: project({ id: "proj_shared_local", directory: canonical, name: "Local shared", sandboxes: [clone] }),
+      worktrees: [{ directory: canonical }, { directory: clone }],
+      provider: NO_PROVIDER,
+      sessions: [session({ id: "ses_shared_local", title: "Local session", directory: canonical })],
+      pageMessages: () => ({ items: [] }),
+    },
+    [REMOTE_SERVER]: {
+      directory: canonical,
+      project: project({ id: "proj_shared_remote", directory: canonical, name: "Remote shared", sandboxes: [clone] }),
+      worktrees: [{ directory: canonical }, { directory: clone }],
+      provider: NO_PROVIDER,
+      sessions: [session({ id: "ses_shared_remote", title: "Remote session", directory: canonical })],
+      pageMessages: () => ({ items: [] }),
+    },
+  })
+  await seed(page, {
+    servers: [SERVER, { url: REMOTE_SERVER, name: "Remote server" }],
+    tabs: ["ses_shared_local"],
+    settings: { appearance: { tabLayout: "sidebar" } },
+    storage: {
+      "opencode.global.dat:layout": { home: { selection: { server: REMOTE_SERVER, directory: clone } } },
+    },
+  })
+  await page.goto("/")
+  const sidebar = page.locator('[data-slot="vertical-tabs-sidebar"]')
+  const heading = sidebar.getByRole("heading", { name: "Local shared", exact: true })
+
+  await heading.click({ button: "right" })
+  await page.getByRole("menuitem", { name: "Copy path", exact: true }).click()
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(canonical)
+
+  await heading.click({ button: "right" })
+  await page.getByRole("menuitem", { name: "New session", exact: true }).click()
+  await expect(page.locator('[data-slot="new-session-location-path"]')).toHaveText(canonical)
+})
+
+test("Side bar project header ignores a Home selection from another server", async ({ page }) => {
+  const canonical = "C:/OpenCode/shared-header"
+  const clone = "C:/OpenCode/shared-header-copy"
+  await mockServers(page, {
+    [SERVER]: {
+      directory: canonical,
+      project: project({
+        id: "proj_shared_header_local",
+        directory: canonical,
+        name: "Local header",
+        sandboxes: [clone],
+      }),
+      worktrees: [{ directory: canonical }, { directory: clone }],
+      provider: NO_PROVIDER,
+      sessions: [session({ id: "ses_shared_header_local", title: "Local header", directory: canonical })],
+      pageMessages: () => ({ items: [] }),
+    },
+    [REMOTE_SERVER]: {
+      directory: canonical,
+      project: project({
+        id: "proj_shared_header_remote",
+        directory: canonical,
+        name: "Remote header",
+        sandboxes: [clone],
+      }),
+      worktrees: [{ directory: canonical }, { directory: clone }],
+      provider: NO_PROVIDER,
+      sessions: [session({ id: "ses_shared_header_remote", title: "Remote header", directory: canonical })],
+      pageMessages: () => ({ items: [] }),
+    },
+  })
+  await seed(page, {
+    servers: [SERVER, { url: REMOTE_SERVER, name: "Remote server" }],
+    tabs: ["ses_shared_header_local"],
+    settings: { appearance: { tabLayout: "sidebar" } },
+    storage: {
+      "opencode.global.dat:layout": { home: { selection: { server: REMOTE_SERVER, directory: clone } } },
+    },
+  })
+  await page.goto("/")
+  const sidebar = page.locator('[data-slot="vertical-tabs-sidebar"]')
+  const heading = sidebar.getByRole("heading", { name: "Local header", exact: true })
+
+  await heading.hover()
+  await sidebar.getByRole("button", { name: "New session in Local header", exact: true }).click()
+  await expect(page.locator('[data-slot="new-session-location-path"]')).toHaveText(canonical)
+})
+
 test("Side bar closes and reopens projects while preserving drafts and running sessions", async ({ page }) => {
   await mockWorkspace(page, {
     name: "ProjectManagement",
@@ -420,10 +572,7 @@ test("Side bar closes and reopens projects while preserving drafts and running s
   await page.reload()
   await expect(sidebar.getByRole("heading", { level: 3 })).toHaveText(["Empty project"])
   await expect(running.getByRole("button").filter({ hasText: a.title })).toBeVisible()
-  await sidebar
-    .locator('[data-slot="vertical-tabs"]')
-    .getByRole("button", { name: "Add project", exact: true })
-    .click()
+  await sidebar.locator('[data-slot="vertical-tabs"]').getByRole("button", { name: "Add project", exact: true }).click()
   const picker = page.getByRole("dialog")
   await expect(picker.getByRole("button", { name: "Select folder", exact: true })).toBeEnabled()
   await picker.getByRole("button", { name: "Select folder", exact: true }).click()
@@ -1429,10 +1578,7 @@ test("sidebar grouping keeps servers separate and reorders only the chosen proje
   await page.getByRole("menuitem", { name: "Close", exact: true }).click()
   await expect(sidebar.getByRole("heading", { level: 3 })).toHaveText(["Tabs"])
   await expect(titles).toHaveText([c.title, a.title])
-  await sidebar
-    .locator('[data-slot="vertical-tabs"]')
-    .getByRole("button", { name: "Add project", exact: true })
-    .click()
+  await sidebar.locator('[data-slot="vertical-tabs"]').getByRole("button", { name: "Add project", exact: true }).click()
   await page.getByRole("menuitem", { name: "Remote", exact: true }).click()
   const picker = page.getByRole("dialog")
   await expect(picker.getByRole("button", { name: "Select folder", exact: true })).toBeEnabled()
@@ -4255,7 +4401,9 @@ test("archiving the open inbox session opens the row below it, not the next tab"
   await expect(row(first)).toHaveAttribute("data-state", "active")
 })
 
-test("the inbox lists archived sessions in a collapsed section and pins sessions at the top of Recent", async ({ page }) => {
+test("the inbox lists archived sessions in a collapsed section and pins sessions at the top of Recent", async ({
+  page,
+}) => {
   await page.clock.install({ time: T0 + 41 * 60_000 })
   await mockWorkspace(page, {
     name: "ArchivedInbox",
@@ -4345,7 +4493,11 @@ test("opening an archived session peeks it under collapsed Archived instead of l
         title: "Selected archived session",
         time: { created: T0 - 100, updated: T0 - 50, idle: T0 - 50, viewed: T0 - 50, archived: T0 + 10 },
       },
-      { id: "ses_peek_active", title: "Active inbox session", time: { created: T0, updated: T0, idle: T0, viewed: T0 } },
+      {
+        id: "ses_peek_active",
+        title: "Active inbox session",
+        time: { created: T0, updated: T0, idle: T0, viewed: T0 },
+      },
       {
         id: "ses_peek_archived_other",
         title: "Other archived session",
@@ -4555,7 +4707,10 @@ test("the inbox list's own menu moves Working between the bottom shelf and above
   ])
 
   // A card's own menu stays the card's.
-  await list.locator('[data-slot="sidebar-inbox-item"]').filter({ hasText: "Read inbox session" }).click({ button: "right" })
+  await list
+    .locator('[data-slot="sidebar-inbox-item"]')
+    .filter({ hasText: "Read inbox session" })
+    .click({ button: "right" })
   await expect(page.getByRole("menuitemradio")).toHaveCount(0)
   await page.keyboard.press("Escape")
 

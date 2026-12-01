@@ -33,7 +33,8 @@ import { createProjectActions } from "@/shell/projects/actions"
 import { addProjects } from "@/shell/projects/add"
 import { ProjectMenuItems } from "@/shell/projects/menu"
 import { isServerFailed } from "@/runtime/server/health-machine"
-import type { LocalProject } from "@/shell/state/layout"
+import { useLayout, type LocalProject } from "@/shell/state/layout"
+import { isProjectDirectory } from "@/workspaces/paths"
 import { Persist, persisted } from "@/runtime/persistence/storage"
 import { Schema } from "effect"
 import { previousSessionCommand, nextSessionCommand } from "@/shell/titlebar/tab-strip"
@@ -53,6 +54,7 @@ export function SidebarProjects(props: {
   const language = useLanguage()
   const command = useCommand()
   const tabs = useTabs()
+  const layout = useLayout()
   const projectActions = createProjectActions()
   function chooseProject(conn: ServerConnection.Any) {
     projectActions.choose(conn, (server, directories) => {
@@ -304,6 +306,21 @@ export function SidebarProjects(props: {
 
   const groupsByKey = createMemo(() => new Map(groups().map((group) => [group.key, group])))
   const projectCount = createMemo(() => groups().filter((group) => group.directory).length)
+
+  const projectDirectory = (
+    project: LocalProject | undefined,
+    connection: ServerConnection.Key,
+    fallback: string | undefined,
+  ) => {
+    const selection = layout.home.selection()
+
+    return selection.server === connection &&
+      selection.directory &&
+      project &&
+      isProjectDirectory(project, selection.directory)
+      ? selection.directory
+      : fallback
+  }
 
   const pinnedGroups = createMemo(() =>
     groups()
@@ -813,6 +830,7 @@ export function SidebarProjects(props: {
                               <ProjectMenuItems
                                 server={conn()}
                                 project={project()}
+                                directory={projectDirectory(project(), group().connection, group().directory)}
                                 unread={projectActions.hasUnread(conn(), project())}
                                 canImportSession={projectActions.canImportSession}
                                 importingSession={projectActions.importingSession()}
@@ -850,7 +868,9 @@ export function SidebarProjects(props: {
                         collapsed[1]((keys) => keys.filter((item) => item !== key))
                         const conn = servers.visible.find((item) => ServerConnection.key(item) === group().connection)
 
-                        if (conn) projectActions.openNewSession(conn, directory())
+                        const target = projectDirectory(group().project, group().connection, directory())
+
+                        if (conn && target) projectActions.openNewSession(conn, target)
                       }}
                     />
                   )}
