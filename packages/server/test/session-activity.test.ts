@@ -9,6 +9,7 @@ it.live("serves background observation separately from execution ownership", () 
       app: { version: "test" },
       database: { path: ":memory:" },
       fs: { filewatcher: false },
+      models: { fetch: false },
     })
     const activity = yield* Effect.promise(() =>
       handler(new Request("http://opencode.local/api/experimental/session/activity")),

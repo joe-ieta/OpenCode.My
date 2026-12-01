@@ -66,6 +66,7 @@ it.live("handler spans nest under their request, not under server startup", () =
       app: { version: "test" },
       database: { path: ":memory:" },
       fs: { filewatcher: false },
+      models: { fetch: false },
     })
     const response = yield* Effect.promise(() =>
       fetch(new URL("/api/session", HttpServer.formatAddress(server.address)), {

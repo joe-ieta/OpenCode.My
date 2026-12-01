@@ -30,6 +30,7 @@ smoke(
         database: { path: fixture.database },
         pty: { root: fixture.directory },
         fs: { filewatcher: false },
+        models: { fetch: false },
       })
       const base = HttpServer.formatAddress(server.address)
       const client = OpenCode.make({ baseUrl: base, headers: { authorization: `Basic ${btoa("opencode:secret")}` } })
@@ -146,6 +147,7 @@ smoke(
         database: { path: fixture.database },
         pty: { root: fixture.directory },
         fs: { filewatcher: false },
+        models: { fetch: false },
       })
       const base = HttpServer.formatAddress(server.address)
       const client = OpenCode.make({ baseUrl: base, headers: { authorization: `Basic ${btoa("opencode:secret")}` } })
@@ -220,6 +222,7 @@ it.live("renames without a feature check and hides unknown terminals", () =>
       database: { path: fixture.database },
       pty: daemon.options,
       fs: { filewatcher: false },
+      models: { fetch: false },
     })
     const base = HttpServer.formatAddress(server.address)
     const created = yield* request(base, "POST", "/api/experimental/session/ses_v8_daemon/terminal", {
@@ -277,6 +280,7 @@ smoke(
         database: { path: fixture.database },
         pty: { root: fixture.directory },
         fs: { filewatcher: false },
+        models: { fetch: false },
       })
       const base = HttpServer.formatAddress(server.address)
       const createPath = "/api/experimental/session/ses_invalid_cwd/terminal"
@@ -326,6 +330,7 @@ smoke(
         database: { path: fixture.database },
         pty: { root: fixture.directory },
         fs: { filewatcher: false },
+        models: { fetch: false },
       })
       const base = HttpServer.formatAddress(server.address)
       const sessionID = Session.ID.make("ses_persistent_pty_test")
@@ -503,6 +508,7 @@ smoke(
         database: { path: fixture.database },
         pty: { root: fixture.directory },
         fs: { filewatcher: false },
+        models: { fetch: false },
       }
       const original = yield* ServerProcess.start<never, never>(options).pipe(
         Effect.provideService(Scope.Scope, originalScope),
@@ -576,6 +582,7 @@ smoke(
         app: { version: "test-version" },
         database: { path: fixture.database },
         fs: { filewatcher: false },
+        models: { fetch: false },
         pty: { root: fixture.directory },
       }
       const sessionID = Session.ID.make("ses_persistent_pty_gone")
