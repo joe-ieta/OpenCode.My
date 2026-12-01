@@ -61,7 +61,6 @@ export interface Input {
 }
 
 const prepare = Effect.fn("SessionGenerate.prepare")(function* (input: Input, database: Database.Interface) {
-  yield* Plugin.awaitActivation
   const context = yield* SessionContext.Service
   // Without history, skip context.select() (MCP flush, tool snapshot, and instruction loading) so parallel llm() calls
   // don't pay full session-preflight overhead only to discard the result.
@@ -130,6 +129,7 @@ export const generate = Effect.fn("SessionGenerate.generate")(function* (input: 
   const bus = yield* Bus.Service
 
   return yield* Effect.gen(function* () {
+    yield* Plugin.awaitActivation
     const prepared = yield* prepare(input, database)
     yield* Effect.logInfo("sending session generation request", {
       sessionID: prepared.session.id,

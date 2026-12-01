@@ -395,7 +395,7 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
       // The desktop define is a boolean, but the app's shared env typing also accepts the raw string.
       defaultSettingsFor(
         platform.platform,
-        Boolean(import.meta.env.OPENCODE_EXPERIMENTAL_DESKTOP_SIDEBAR_DEFAULT),
+        String(import.meta.env.OPENCODE_EXPERIMENTAL_DESKTOP_SIDEBAR_DEFAULT) === "true",
       ),
     )
 
