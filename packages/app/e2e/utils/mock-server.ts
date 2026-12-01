@@ -1628,6 +1628,9 @@ function mockHandlers(
             return { data: message }
           }),
         messageList: (ctx) => {
+          if (ctx.query.cursor && ctx.query.order !== undefined)
+            return Effect.fail(new MockBadRequest({ message: "Cursor cannot be combined with order" }))
+
           const token = ctx.query.cursor
           const before = token ? state.cursors.get(token) : undefined
 
@@ -1641,6 +1644,13 @@ function mockHandlers(
             }
 
             const pageData = config.pageMessages(ctx.params.sessionID, ctx.query.limit ?? 50, before)
+
+            // The real server filters before paginating. Filtering here keeps the mock's answer in
+            // the requested type while still using the page cursor the fixture described.
+            const items = ctx.query.type
+              ? pageData.items.filter((item) => item.type === ctx.query.type)
+              : pageData.items
+
             config.onMessages?.({ sessionID: ctx.params.sessionID, before, phase: "end" })
             const cursor = pageData.cursor ? `cursor_${++state.nextCursor}` : undefined
 
@@ -1655,7 +1665,7 @@ function mockHandlers(
                 : undefined
 
             return {
-              data: ctx.query.order === "asc" ? pageData.items : pageData.items.toReversed(),
+              data: ctx.query.order === "asc" ? items : items.toReversed(),
               cursor: { next: cursor },
               count,
             }
