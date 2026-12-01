@@ -1,3 +1,4 @@
+import type { SessionMessageInfo } from "@opencode/client/promise"
 import type { CustomProvider } from "@opencode/schema/custom-provider"
 import { Provider } from "@opencode/schema/provider"
 import { customProviderFixture, advancedProviderFixture } from "../utils/custom-provider"
@@ -423,12 +424,14 @@ for (const action of ["tray", "picker"] as const) {
         connected: ["opencode", "opencode-go"],
         default: { providerID: "opencode-go", modelID: "glm-5-go" },
       }),
-      pageMessages: () => ({
-        items: [
+      pageMessages: (_sessionID, _limit, _before, type) => {
+        const items: SessionMessageInfo[] = [
           { id: "msg_go_user", type: "user", text: "Refactor the parser", time: { created: T0 } },
           { id: "msg_go_assistant", type: "assistant", agent: "build", model, content: [], time: { created: T0 + 1 } },
-        ],
-      }),
+        ]
+
+        return { items: items.filter((message) => type === undefined || message.type === type) }
+      },
     })
 
     await expect(page.getByText("Refactor the parser", { exact: true })).toBeVisible()

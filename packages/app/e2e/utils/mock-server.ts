@@ -100,10 +100,14 @@ export interface MockServerConfig {
   // directory it resolves.
   onLocationGet?: (directory: string) => void
   sessions: MockSession[]
+  // The page for one request. Filter the fixture's message sequence by `type` before slicing and
+  // generating `cursor`; the server filters before paging, so paging the unfiltered list would
+  // return fewer messages than requested and skip messages of the requested type.
   pageMessages: (
     sessionId: string,
     limit: number,
     before?: string,
+    type?: string,
   ) => {
     items: SessionMessageInfo[]
     cursor?: string
@@ -1643,13 +1647,7 @@ function mockHandlers(
               yield* Effect.promise(() => config.beforeMessagesResponse!({ sessionID: ctx.params.sessionID, before }))
             }
 
-            const pageData = config.pageMessages(ctx.params.sessionID, ctx.query.limit ?? 50, before)
-
-            // The real server filters before paginating. Filtering here keeps the mock's answer in
-            // the requested type while still using the page cursor the fixture described.
-            const items = ctx.query.type
-              ? pageData.items.filter((item) => item.type === ctx.query.type)
-              : pageData.items
+            const pageData = config.pageMessages(ctx.params.sessionID, ctx.query.limit ?? 50, before, ctx.query.type)
 
             config.onMessages?.({ sessionID: ctx.params.sessionID, before, phase: "end" })
             const cursor = pageData.cursor ? `cursor_${++state.nextCursor}` : undefined
@@ -1659,13 +1657,12 @@ function mockHandlers(
             const count =
               ctx.query.count === "true"
                 ? (config.messageCount?.({ sessionID: ctx.params.sessionID, type: ctx.query.type }) ??
-                  config
-                    .pageMessages(ctx.params.sessionID, Number.MAX_SAFE_INTEGER)
-                    .items.filter((item) => ctx.query.type === undefined || item.type === ctx.query.type).length)
+                  config.pageMessages(ctx.params.sessionID, Number.MAX_SAFE_INTEGER, undefined, ctx.query.type).items
+                    .length)
                 : undefined
 
             return {
-              data: ctx.query.order === "asc" ? items : items.toReversed(),
+              data: ctx.query.order === "asc" ? pageData.items : pageData.items.toReversed(),
               cursor: { next: cursor },
               count,
             }

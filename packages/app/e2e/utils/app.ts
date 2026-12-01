@@ -186,10 +186,12 @@ export function provider(...models: ModelSeed[]) {
 
 export const NO_PROVIDER = { all: [], connected: [], default: {} }
 
-// Pages oldest-first history the way the server does: newest `limit` items before the cursor.
+// Pages oldest-first history the way the server does: newest `limit` items before the cursor,
+// after filtering by the requested message type.
 export function pageMessagesFrom(messages: Record<string, SessionMessageInfo[]>) {
-  return (sessionID: string, limit: number, before?: string) => {
-    const items = messages[sessionID] ?? []
+  return (sessionID: string, limit: number, before?: string, type?: string) => {
+    const all = messages[sessionID] ?? []
+    const items = type ? all.filter((message) => message.type === type) : all
 
     const end = before
       ? Math.max(
@@ -198,6 +200,22 @@ export function pageMessagesFrom(messages: Record<string, SessionMessageInfo[]>)
         )
       : items.length
 
+    const start = Math.max(0, end - limit)
+
+    return { items: items.slice(start, end), cursor: start > 0 ? items[start]!.id : undefined }
+  }
+}
+
+/** Serves one fixed message list through the same typed paging as the server. */
+export function pageMessagesOf(messages: SessionMessageInfo[]) {
+  return (_sessionID: string, limit: number, before: string | undefined, type?: string) => {
+    const items = type ? messages.filter((message) => message.type === type) : messages
+    const end = before
+      ? Math.max(
+          0,
+          items.findIndex((message) => message.id === before),
+        )
+      : items.length
     const start = Math.max(0, end - limit)
 
     return { items: items.slice(start, end), cursor: start > 0 ? items[start]!.id : undefined }

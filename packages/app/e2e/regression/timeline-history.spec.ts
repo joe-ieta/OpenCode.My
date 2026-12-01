@@ -1,6 +1,6 @@
 import type { SessionMessageAssistant, SessionMessageInfo } from "@opencode/client/promise"
 import { expect, test, type Page } from "@playwright/test"
-import { sessionHref } from "../utils/app"
+import { pageMessagesOf, sessionHref } from "../utils/app"
 import { trackPageErrors } from "../utils/errors"
 import { fixture, installTimelineSettings, mockStressTimeline } from "../utils/session-fixture"
 import {
@@ -20,7 +20,7 @@ import {
   validateTimelineMessages,
 } from "../utils/timeline"
 import { expectSessionTitle } from "../utils/waits"
-import { openSession } from "../utils/workspace"
+import { mockWorkspace, openSession } from "../utils/workspace"
 
 test.use({ serviceWorkers: "block" })
 
@@ -40,11 +40,12 @@ test.describe("timeline history", () => {
 
     const timeline = await setupTimeline(page, {
       sessionMessages: messages,
-      pageMessages: (_, limit, before) => {
-        const end = before ? messages.findIndex((message) => message.id === before) : messages.length
+      pageMessages: (_, limit, before, type) => {
+        const filtered = type ? messages.filter((message) => message.type === type) : messages
+        const end = before ? filtered.findIndex((message) => message.id === before) : filtered.length
         const start = Math.max(0, end - Math.min(16, limit))
 
-        return { items: messages.slice(start, end), cursor: start ? messages[start]!.id : undefined }
+        return { items: filtered.slice(start, end), cursor: start ? filtered[start]!.id : undefined }
       },
     })
 
@@ -84,6 +85,47 @@ test.describe("timeline history", () => {
     await expect(scroller.getByText("The route is ready.", { exact: true })).toBeInViewport()
   })
 
+  test("the mock pages typed messages before generating cursors", async ({ page }) => {
+    const typedSession = "ses_typed_paging"
+    const messages = Array.from({ length: 6 }, (_, index) => [
+      userMessage(undefined, { id: `msg_typed_user_${index}`, created: index * 2 }),
+      assistantMessage([], { id: `msg_typed_assistant_${index}`, created: index * 2 + 1 }),
+    ]).flat()
+    await mockWorkspace(page, {
+      name: "Typed paging",
+      sessions: [{ id: typedSession, title: "Typed paging" }],
+      pageMessages: pageMessagesOf(messages),
+      seed: { tabs: [typedSession] },
+    })
+    await page.goto(sessionHref(typedSession))
+
+    const pages = await page.evaluate(async (sessionID) => {
+      const get = async (query: string) => {
+        const response = await fetch(`/api/session/${sessionID}/message?${query}`)
+        return { status: response.status, body: await response.json() }
+      }
+      const first = await get("type=user&limit=2")
+      const second = await get(`type=user&limit=2&cursor=${first.body.cursor.next}`)
+      const third = await get(`type=user&limit=2&cursor=${second.body.cursor.next}`)
+      const bad = await get(`type=user&limit=2&order=desc&cursor=${first.body.cursor.next}`)
+      return { first, second, third, bad }
+    }, typedSession)
+
+    const ids = (result: (typeof pages)["first"]) => result.body.data.map((message: { id: string }) => message.id)
+    expect(ids(pages.first)).toEqual(["msg_typed_user_5", "msg_typed_user_4"])
+    expect(ids(pages.second)).toEqual(["msg_typed_user_3", "msg_typed_user_2"])
+    expect(ids(pages.third)).toEqual(["msg_typed_user_1", "msg_typed_user_0"])
+    expect(
+      [pages.first, pages.second, pages.third].every((result) =>
+        result.body.data.every((message: { type: string }) => message.type === "user"),
+      ),
+    ).toBe(true)
+    expect(pages.first.body.cursor.next).toBeTruthy()
+    expect(pages.second.body.cursor.next).toBeTruthy()
+    expect(pages.third.body.cursor.next).toBeUndefined()
+    expect(pages.bad.status).toBe(400)
+  })
+
   test("jump to message pages back only as far as the prompt", async ({ page }) => {
     const target = userMessage([textPart("prt_dispatch_note", "Use the loading dock for delivery")], {
       id: "msg_00100_dispatch",
@@ -104,14 +146,15 @@ test.describe("timeline history", () => {
 
     await setupTimeline(page, {
       sessionMessages: messages,
-      pageMessages: (_, limit, before) => {
-        const end = before ? messages.findIndex((message) => message.id === before) : messages.length
+      pageMessages: (_, limit, before, type) => {
+        const filtered = type ? messages.filter((message) => message.type === type) : messages
+        const end = before ? filtered.findIndex((message) => message.id === before) : filtered.length
         const start = Math.max(0, end - Math.min(16, limit))
 
         // The picker lists older prompts in pages of 200 without touching the timeline; the timeline pages by 20.
         if (limit < 200) oldest = Math.min(oldest, start)
 
-        return { items: messages.slice(start, end), cursor: start ? messages[start]!.id : undefined }
+        return { items: filtered.slice(start, end), cursor: start ? filtered[start]!.id : undefined }
       },
     })
 
@@ -274,11 +317,12 @@ test.describe("timeline history", () => {
     })
     await setupTimeline(page, {
       sessionMessages: messages,
-      pageMessages: (_, limit, before) => {
-        const end = before ? messages.findIndex((message) => message.id === before) : messages.length
+      pageMessages: (_, limit, before, type) => {
+        const filtered = type ? messages.filter((message) => message.type === type) : messages
+        const end = before ? filtered.findIndex((message) => message.id === before) : filtered.length
         const start = Math.max(0, end - Math.min(16, limit))
 
-        return { items: messages.slice(start, end), cursor: start ? messages[start]!.id : undefined }
+        return { items: filtered.slice(start, end), cursor: start ? filtered[start]!.id : undefined }
       },
     })
 

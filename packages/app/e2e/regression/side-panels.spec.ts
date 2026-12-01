@@ -1,6 +1,6 @@
 import type { SessionMessageInfo } from "@opencode/client/promise"
 import { expect, test, type Page } from "@playwright/test"
-import { pageMessagesFrom, provider } from "../utils/app"
+import { pageMessagesFrom, pageMessagesOf, provider } from "../utils/app"
 import { fileDiff, fileNode, openSession } from "../utils/workspace"
 import { openFileLauncher, openReviewLauncher, storedStrips } from "../utils/side-panel"
 import { expectSessionTitle } from "../utils/waits"
@@ -506,7 +506,7 @@ test("Session Go keeps a multi-round side conversation beside its overview witho
     ],
     provider: provider({ id: "test", name: "Main model" }, { id: "side", name: "Side model", variants: { high: {} } }),
     seed: { storage: { [SESSION_GO_SETTINGS]: sessionGoEnabled } },
-    pageMessages: () => ({ items: sessionGoMessages() }),
+    pageMessages: pageMessagesOf(sessionGoMessages()),
     onPrompt: (input) => prompts.push(input),
     generate: (input) => {
       generations.push(input)
@@ -665,7 +665,7 @@ test("Session Go maximizes as a modal and clears its private context without los
     name: "GoModalClear",
     provider: provider({ id: "test", name: "Main model" }, { id: "side", name: "Side model" }),
     seed: { storage: { [SESSION_GO_SETTINGS]: sessionGoEnabled } },
-    pageMessages: () => ({ items: sessionGoMessages() }),
+    pageMessages: pageMessagesOf(sessionGoMessages()),
     onPrompt: (input) => prompts.push(input),
     generate: async (input) => {
       generations.push(input)
@@ -934,7 +934,7 @@ test("Session Go opens from the header and records confirmed facts", async ({ pa
   await openSession(page, {
     name: "SessionGo",
     seed: { storage: { [SESSION_GO_SETTINGS]: sessionGoEnabled } },
-    pageMessages: () => ({ items: sessionGoMessages() }),
+    pageMessages: pageMessagesOf(sessionGoMessages()),
   })
 
   const floatingPanel = page.locator('[data-component="session-go-floating"] [data-component="session-go-panel"]')
@@ -1051,7 +1051,7 @@ test("Session Go docks the floating window at its current position", async ({ pa
   await openSession(page, {
     name: "SessionGoDock",
     seed: { storage: { [SESSION_GO_SETTINGS]: sessionGoEnabled } },
-    pageMessages: () => ({ items: sessionGoMessages() }),
+    pageMessages: pageMessagesOf(sessionGoMessages()),
   })
 
   const panel = page.locator('[data-component="session-go-floating"] [data-component="session-go-panel"]')
@@ -1097,7 +1097,7 @@ test("Session Go navigates to a turn from the floating timeline rail", async ({ 
   await openSession(page, {
     name: "SessionGoRail",
     seed: { storage: { [SESSION_GO_SETTINGS]: sessionGoEnabled } },
-    pageMessages: () => ({ items: messages }),
+    pageMessages: pageMessagesOf(messages),
   })
 
   const fabButton = page.locator('[data-component="session-go-fab"]').getByRole("button")
@@ -1324,7 +1324,7 @@ test("Session Go keeps confirmed facts and candidates across a reload", async ({
   await openSession(page, {
     name: "SessionGoReload",
     seed: { storage: { [SESSION_GO_SETTINGS]: sessionGoEnabled } },
-    pageMessages: () => ({ items: sessionGoMessages() }),
+    pageMessages: pageMessagesOf(sessionGoMessages()),
   })
 
   await page.getByRole("button", { name: "Open Session Go", exact: true }).click()
@@ -1373,7 +1373,7 @@ test("Session Go consolidates with the session model and keeps only sourced cand
         [SESSION_GO_SETTINGS]: { ...sessionGoEnabled, modelAnalysis: true },
       },
     },
-    pageMessages: () => ({ items: sessionGoMessages() }),
+    pageMessages: pageMessagesOf(sessionGoMessages()),
     generate: (input) => {
       calls.push(input)
 
@@ -1487,7 +1487,7 @@ test("Session Go analyzes a finished episode automatically once", async ({ page 
         [SESSION_GO_SETTINGS]: { ...sessionGoEnabled, modelAnalysis: true, autoAnalyze: true },
       },
     },
-    pageMessages: () => ({ items: messages() }),
+    pageMessages: pageMessagesOf(messages()),
     generate: (input) => {
       calls.push(input)
 
@@ -1586,8 +1586,8 @@ test("Session Go loads full history and searches older messages", async ({ page 
   await openSession(page, {
     name: "SessionGoSearch",
     seed: { storage: { [SESSION_GO_SETTINGS]: sessionGoEnabled } },
-    pageMessages: (_id, limit) => {
-      const all = messages()
+    pageMessages: (_id, limit, _before, type) => {
+      const all = messages().filter((message) => type === undefined || message.type === type)
 
       return limit >= 100 ? { items: all } : { items: all.slice(-20) }
     },
@@ -1673,7 +1673,7 @@ test("Session Go uses a provided global project goal", async ({ page }) => {
         "opencode.global.dat:plugin.session-go.projectGoals": { goals: [projectGoal] },
       },
     },
-    pageMessages: () => ({ items: sessionGoMessages() }),
+    pageMessages: pageMessagesOf(sessionGoMessages()),
   })
 
   await page.getByRole("button", { name: "Open Session Go", exact: true }).click()
