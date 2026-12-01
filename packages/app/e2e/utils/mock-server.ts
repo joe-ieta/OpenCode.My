@@ -100,10 +100,14 @@ export interface MockServerConfig {
   // directory it resolves.
   onLocationGet?: (directory: string) => void
   sessions: MockSession[]
+  // The page for one request. Filter the fixture's message sequence by `type` before slicing and
+  // generating `cursor`; the server filters before paging, so paging the unfiltered list would
+  // return fewer messages than requested and skip messages of the requested type.
   pageMessages: (
     sessionId: string,
     limit: number,
     before?: string,
+    type?: string,
   ) => {
     items: SessionMessageInfo[]
     cursor?: string
@@ -1628,6 +1632,9 @@ function mockHandlers(
             return { data: message }
           }),
         messageList: (ctx) => {
+          if (ctx.query.cursor && ctx.query.order !== undefined)
+            return Effect.fail(new MockBadRequest({ message: "Cursor cannot be combined with order" }))
+
           const token = ctx.query.cursor
           const before = token ? state.cursors.get(token) : undefined
 
@@ -1640,7 +1647,8 @@ function mockHandlers(
               yield* Effect.promise(() => config.beforeMessagesResponse!({ sessionID: ctx.params.sessionID, before }))
             }
 
-            const pageData = config.pageMessages(ctx.params.sessionID, ctx.query.limit ?? 50, before)
+            const pageData = config.pageMessages(ctx.params.sessionID, ctx.query.limit ?? 50, before, ctx.query.type)
+
             config.onMessages?.({ sessionID: ctx.params.sessionID, before, phase: "end" })
             const cursor = pageData.cursor ? `cursor_${++state.nextCursor}` : undefined
 
@@ -1649,9 +1657,8 @@ function mockHandlers(
             const count =
               ctx.query.count === "true"
                 ? (config.messageCount?.({ sessionID: ctx.params.sessionID, type: ctx.query.type }) ??
-                  config
-                    .pageMessages(ctx.params.sessionID, Number.MAX_SAFE_INTEGER)
-                    .items.filter((item) => ctx.query.type === undefined || item.type === ctx.query.type).length)
+                  config.pageMessages(ctx.params.sessionID, Number.MAX_SAFE_INTEGER, undefined, ctx.query.type).items
+                    .length)
                 : undefined
 
             return {

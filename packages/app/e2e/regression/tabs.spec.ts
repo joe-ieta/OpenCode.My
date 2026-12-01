@@ -1066,8 +1066,8 @@ test("the Side bar hint reads the session's turns, context and cost", async ({ p
     sessions: [
       { ...a, time: { created: ended - 3600000, updated: ended, idle: ended, busy: ended - 192000 } },
     ],
-    pageMessages: (sessionID) => ({
-      items:
+    pageMessages: (sessionID, _limit, _before, type) => {
+      const items: SessionMessageInfo[] =
         sessionID === a.id
           ? [
               { id: "msg_hint_user_1", type: "user", time: { created: ended - 9000 }, text: "First turn" },
@@ -1084,8 +1084,10 @@ test("the Side bar hint reads the session's turns, context and cost", async ({ p
               },
               { id: "msg_hint_user_2", type: "user", time: { created: ended - 5000 }, text: "Second turn" },
             ]
-          : [],
-    }),
+          : []
+
+      return { items: items.filter((item) => type === undefined || item.type === type) }
+    },
     // The transcript page holds two user turns; the server's session-wide count is larger.
     messageCount: ({ type }) => (type === "user" ? 12 : 3),
     seed: { tabs: [a.id], settings: { appearance: { tabLayout: "sidebar" } } },
