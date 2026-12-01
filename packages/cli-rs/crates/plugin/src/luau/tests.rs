@@ -2451,6 +2451,7 @@ fn every_operation_is_one_request_in_luau_rust_and_the_generated_client() {
             "experimental.file.write",
             "experimental.mcp.client.token",
             "experimental.persistentPty.connectToken",
+            "experimental.session.generate.stream",
             "experimental.session.log",
             "pty.connect.token",
         ]
