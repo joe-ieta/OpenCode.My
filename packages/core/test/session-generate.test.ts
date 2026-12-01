@@ -8,6 +8,7 @@ import {
   Message,
   SystemPart,
   ToolDefinition,
+  TimeoutError,
   TransportError,
   type LLMRequest,
 } from "@opencode/ai/effect"
@@ -499,4 +500,127 @@ it.effect(
       expect(yield* usageState(db, sessionID)).toEqual(usageBefore)
     }),
   { timeout: 15_000 },
+)
+
+it.effect("streams text and records usage without mutating Session history", () =>
+  Effect.gen(function* () {
+    instruction = "Initial context"
+    const { db, bus, instructions, session, instances } = yield* setup
+    yield* InstructionState.prepare(db, bus, instructions, sessionID)
+    const before = yield* durableState(db, sessionID)
+    const usageBefore = yield* usageState(db, sessionID)
+    const llm = yield* TestLLM.Test
+    yield* llm.push(TestLLM.textWithUsage("Streamed answer", "stream", 12))
+
+    const events = Array.from(
+      yield* SessionGenerate.stream({ session, prompt: "Summarize privately" }).pipe(
+        Effect.flatMap(Stream.runCollect),
+        Effect.provideService(Instance.Service, instances),
+      ),
+    )
+
+    expect(events[0]).toEqual({ type: "text-delta", text: "Streamed answer" })
+    expect(events[1]).toMatchObject({
+      type: "finish",
+      text: "Streamed answer",
+      tokens: { input: 12, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
+    })
+    expect(events[1]?.type === "finish" && events[1].cost > 0).toBe(true)
+    expect(yield* durableState(db, sessionID)).toEqual(before)
+    expect(recordedUsage(usageBefore, yield* usageState(db, sessionID))).toHaveLength(1)
+  }).pipe(Effect.provide(TestLLM.testLayer())),
+)
+
+it.effect("retries a stream that fails before text and emits one finish", () =>
+  Effect.gen(function* () {
+    instruction = "Initial context"
+    const { db, bus, instructions, session, instances } = yield* setup
+    yield* InstructionState.prepare(db, bus, instructions, sessionID)
+    const usageBefore = yield* usageState(db, sessionID)
+    const llm = yield* TestLLM.Test
+    yield* llm.push(
+      TestLLM.failAfter(
+        new AIError({
+          reason: new TransportError({ message: "Disconnected", transport: "http", operation: "read" }),
+        }),
+        LLMEvent.textStart({ id: "failed" }),
+      ),
+      TestLLM.text("Fresh answer", "success"),
+    )
+
+    const result = yield* SessionGenerate.stream({ session, prompt: "Summarize privately" }).pipe(
+      Effect.flatMap(Stream.runCollect),
+      Effect.provideService(Instance.Service, instances),
+      Effect.forkChild({ startImmediately: true }),
+    )
+    yield* llm.wait(1)
+    yield* TestClock.adjust("3 seconds")
+
+    const events = Array.from(yield* Fiber.join(result))
+    expect(events).toHaveLength(2)
+    expect(events[0]).toEqual({ type: "text-delta", text: "Fresh answer" })
+    expect(events[1]).toMatchObject({ type: "finish", text: "Fresh answer" })
+    expect(yield* llm.requests()).toHaveLength(2)
+    // The failed attempt produced no usage.
+    expect(recordedUsage(usageBefore, yield* usageState(db, sessionID))).toHaveLength(1)
+  }).pipe(Effect.provide(TestLLM.testLayer())),
+)
+
+it.effect("keeps partial text and stops retrying once a stream emitted text", () =>
+  Effect.gen(function* () {
+    instruction = "Initial context"
+    const { db, bus, instructions, session, instances } = yield* setup
+    yield* InstructionState.prepare(db, bus, instructions, sessionID)
+    const llm = yield* TestLLM.Test
+    yield* llm.push(
+      TestLLM.failAfter(
+        new AIError({
+          reason: new TransportError({ message: "Disconnected", transport: "http", operation: "read" }),
+        }),
+        LLMEvent.textStart({ id: "partial" }),
+        LLMEvent.textDelta({ id: "partial", text: "Partial answer" }),
+      ),
+    )
+
+    const events = Array.from(
+      yield* SessionGenerate.stream({ session, prompt: "Summarize privately" }).pipe(
+        Effect.flatMap(Stream.runCollect),
+        Effect.provideService(Instance.Service, instances),
+      ),
+    )
+
+    expect(events[0]).toEqual({ type: "text-delta", text: "Partial answer" })
+    expect(events[1]).toMatchObject({ type: "error", reason: "error", message: "Disconnected" })
+    expect(yield* llm.requests()).toHaveLength(1)
+  }).pipe(Effect.provide(TestLLM.testLayer())),
+)
+
+it.effect("classifies a timeout and a stream that ends without a finish", () =>
+  Effect.gen(function* () {
+    instruction = "Initial context"
+    const { db, bus, instructions, session, instances } = yield* setup
+    yield* InstructionState.prepare(db, bus, instructions, sessionID)
+    const llm = yield* TestLLM.Test
+    yield* llm.push(
+      TestLLM.failAfter(new AIError({ reason: new TimeoutError({ message: "Timed out" }) })),
+      [LLMEvent.stepStart({ index: 0 }), LLMEvent.textDelta({ id: "open", text: "Open answer" })],
+    )
+
+    const timeout = Array.from(
+      yield* SessionGenerate.stream({ session, prompt: "Summarize privately" }).pipe(
+        Effect.flatMap(Stream.runCollect),
+        Effect.provideService(Instance.Service, instances),
+      ),
+    )
+    expect(timeout).toEqual([{ type: "error", reason: "timeout", message: "Timed out" }])
+
+    const incomplete = Array.from(
+      yield* SessionGenerate.stream({ session, prompt: "Summarize privately" }).pipe(
+        Effect.flatMap(Stream.runCollect),
+        Effect.provideService(Instance.Service, instances),
+      ),
+    )
+    expect(incomplete[0]).toEqual({ type: "text-delta", text: "Open answer" })
+    expect(incomplete[1]).toMatchObject({ type: "error", reason: "incomplete" })
+  }).pipe(Effect.provide(TestLLM.testLayer())),
 )

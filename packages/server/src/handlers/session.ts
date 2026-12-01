@@ -9,6 +9,7 @@ import { Form } from "@opencode/core/form"
 import { DateTime, Effect, Stream } from "effect"
 import { HttpServerResponse } from "effect/http"
 import { HttpApiBuilder, HttpApiSchema } from "effect/http-api"
+import type { SessionGenerateEvent } from "@opencode/schema/session-generate"
 import { SessionMediaMessageResponse } from "@opencode/protocol/groups/message"
 import { SessionMediaInboxResponse } from "@opencode/protocol/groups/session"
 import { Api } from "../api"
@@ -619,6 +620,29 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
               ),
             )
           return { data: result }
+        }),
+      )
+      .handle(
+        "session.generate.stream",
+        Effect.fn(function* (ctx) {
+          yield* requireSession(ctx.params.sessionID)
+          const events = yield* session
+            .generateStream({
+              sessionID: ctx.params.sessionID,
+              prompt: ctx.payload.prompt,
+              model: ctx.payload.experimental?.model,
+            })
+            .pipe(
+              Effect.mapError((error) =>
+                error._tag === "Session.NotFoundError"
+                  ? missingSession(error)
+                  : new ServiceUnavailableError({ message: error.message, service: "session generation" }),
+              ),
+            )
+          const heartbeat = Stream.tick("15 seconds").pipe(
+            Stream.map((): SessionGenerateEvent.StreamEvent => ({ type: "heartbeat" })),
+          )
+          return events.pipe(Stream.merge(heartbeat, { haltStrategy: "left" }))
         }),
       )
       .handle(

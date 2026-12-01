@@ -108,6 +108,8 @@ import type {
   ExperimentalSessionInstructionsEntryPutOutput,
   ExperimentalSessionInstructionsEntryRemoveInput,
   ExperimentalSessionInstructionsEntryRemoveOutput,
+  ExperimentalSessionGenerateStreamInput,
+  ExperimentalSessionGenerateStreamOutput,
   ExperimentalSessionLogInput,
   ExperimentalSessionLogOutput,
   MessageListInput,
@@ -931,6 +933,20 @@ const EndpointExperimentalSessionInstructionsEntryRemove =
       ),
     )
 
+const EndpointExperimentalSessionGenerateStream =
+  (raw: RawClient["server.session"]) => (input: ExperimentalSessionGenerateStreamInput) =>
+    preserveStream<ExperimentalSessionGenerateStreamOutput>()(
+      Stream.unwrap(
+        raw["session.generate.stream"]({
+          params: { sessionID: input["sessionID"] },
+          payload: { prompt: input["prompt"], experimental: input["experimental"] },
+        }).pipe(
+          Effect.mapError(mapClientError),
+          Effect.map((stream) => stream.pipe(Stream.mapError(mapClientError))),
+        ),
+      ),
+    )
+
 const EndpointExperimentalSessionLog = (raw: RawClient["server.session"]) => (input: ExperimentalSessionLogInput) =>
   preserveStream<ExperimentalSessionLogOutput>()(
     Stream.unwrap(
@@ -958,6 +974,7 @@ const adaptGroupExperimentalSession = (raw: RawClient["server.session"]) => ({
       remove: EndpointExperimentalSessionInstructionsEntryRemove(raw),
     },
   },
+  generate: { stream: EndpointExperimentalSessionGenerateStream(raw) },
   log: EndpointExperimentalSessionLog(raw),
 })
 

@@ -3188,6 +3188,104 @@ pub struct ExperimentalSessionInstructionsEntryRemoveInput {
     pub key: InstructionEntryKey,
 }
 
+/// Input of `Client::experimental_session_generate_stream`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalSessionGenerateStreamInput {
+    pub session_id: SessionID,
+    pub prompt: String,
+    pub experimental: Option<SessionGenerateInputExperimental>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct SessionGenerateStreamEventTextDelta {
+    pub r#type: tag::TextDelta,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct SessionGenerateStreamEventFinish {
+    pub r#type: tag::Finish,
+    pub text: String,
+    pub tokens: TokenUsageInfo,
+    #[serde(serialize_with = "crate::ser::number")]
+    pub cost: MoneyUSD,
+}
+
+literal_enum! {
+SessionGenerateStreamEventErrorReason {
+    Timeout => "timeout",
+    Incomplete => "incomplete",
+    Error => "error",
+}
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SessionGenerateStreamEventError {
+    pub r#type: tag::Error,
+    pub reason: SessionGenerateStreamEventErrorReason,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct SessionGenerateStreamEventHeartbeat {
+    pub r#type: tag::Heartbeat,
+}
+
+/// `SessionGenerate.StreamEvent`, tagged by `type`.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(untagged)]
+pub enum SessionGenerateStreamEvent {
+    TextDelta(SessionGenerateStreamEventTextDelta),
+    Finish(SessionGenerateStreamEventFinish),
+    Error(SessionGenerateStreamEventError),
+    Heartbeat(SessionGenerateStreamEventHeartbeat),
+    /// A member this client does not know, kept as it arrived.
+    Unknown(serde_json::Value),
+}
+
+impl<'de> Deserialize<'de> for SessionGenerateStreamEvent {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        crate::de::union(deserializer, Self::from_raw)
+    }
+}
+
+impl SessionGenerateStreamEvent {
+    pub fn from_raw(raw: &crate::de::Raw) -> Result<Self, serde_json::Error> {
+        match raw.field("type").as_str() {
+            Some("text-delta") => raw.variant().map(Self::TextDelta),
+            Some("finish") => raw.variant().map(Self::Finish),
+            Some("error") => raw.variant().map(Self::Error),
+            Some("heartbeat") => raw.variant().map(Self::Heartbeat),
+            _ => raw.unknown().map(Self::Unknown),
+        }
+    }
+}
+
+impl SessionGenerateStreamEvent {
+    /// The `type` tag, also of an unknown member.
+    pub fn tag(&self) -> &str {
+        match self {
+            Self::TextDelta(value) => value.r#type.as_str(),
+            Self::Finish(value) => value.r#type.as_str(),
+            Self::Error(value) => value.r#type.as_str(),
+            Self::Heartbeat(value) => value.r#type.as_str(),
+            Self::Unknown(value) => value.get("type").and_then(serde_json::Value::as_str).unwrap_or_default(),
+        }
+    }
+
+    /// The `text` field, of the members that have it.
+    pub fn text(&self) -> Option<&str> {
+        match self {
+            Self::TextDelta(value) => Some(value.text.as_str()),
+            Self::Finish(value) => Some(value.text.as_str()),
+            Self::Error(_) | Self::Heartbeat(_) | Self::Unknown(_) => None,
+        }
+    }
+}
+
+/// Output of `Client::experimental_session_generate_stream`.
+pub type ExperimentalSessionGenerateStreamOutput = SessionGenerateStreamEvent;
+
 /// `Event.Seq`
 pub type EventSeq = i64;
 
@@ -15117,12 +15215,13 @@ pub mod tag {
         ExperimentalSessionActivityChanged = "experimental.session.activity.changed",
         ExperimentalSpaceDeleted = "experimental.space.deleted", ExperimentalSpaceResync = "experimental.space.resync",
         ExperimentalSpaceUpdated = "experimental.space.updated", Expired = "expired", External = "external",
-        Failed = "failed", File = "file", FilesystemChanged = "filesystem.changed", FormCancelled = "form.cancelled",
-        FormCreated = "form.created", FormReplied = "form.replied", Git = "git", Idle = "idle", Image = "image",
-        Incompatible = "incompatible", Inline = "inline", InstallationUpdateAvailable = "installation.update-available",
-        InstallationUpdated = "installation.updated", Integer = "integer", IntegrationUpdated = "integration.updated",
-        Iroh = "iroh", Json = "json", Key = "key", Local = "local", LocationShutdown = "location.shutdown",
-        LocationSwitched = "location-switched", LogSynced = "log.synced", McpResourcesChanged = "mcp.resources.changed",
+        Failed = "failed", File = "file", FilesystemChanged = "filesystem.changed", Finish = "finish",
+        FormCancelled = "form.cancelled", FormCreated = "form.created", FormReplied = "form.replied", Git = "git",
+        Heartbeat = "heartbeat", Idle = "idle", Image = "image", Incompatible = "incompatible", Inline = "inline",
+        InstallationUpdateAvailable = "installation.update-available", InstallationUpdated = "installation.updated",
+        Integer = "integer", IntegrationUpdated = "integration.updated", Iroh = "iroh", Json = "json", Key = "key",
+        Local = "local", LocationShutdown = "location.shutdown", LocationSwitched = "location-switched",
+        LogSynced = "log.synced", McpResourcesChanged = "mcp.resources.changed",
         McpStatusChanged = "mcp.status.changed", ModelSwitched = "model-switched", ModelUpdated = "model.updated",
         ModelsDevRefreshed = "models-dev.refreshed", Move = "move", Multiselect = "multiselect", Native = "native",
         NeedsAuth = "needs_auth", None = "none", Number = "number", Oauth = "oauth", Offline = "offline",
@@ -15169,10 +15268,11 @@ pub mod tag {
         ShellCreated = "shell.created", ShellDeleted = "shell.deleted", ShellExited = "shell.exited", Skill = "skill",
         SkillUpdated = "skill.updated", Snapshot = "snapshot", Streaming = "streaming", String = "string",
         Subagent = "subagent", Success = "success", Summary = "summary", Synthetic = "synthetic", System = "system",
-        Text = "text", Through = "through", Tool = "tool", TuiCommandExecute = "tui.command.execute",
-        TuiPromptAppend = "tui.prompt.append", TuiSessionSelect = "tui.session.select", TuiToastShow = "tui.toast.show",
-        Unpaired = "unpaired", Uri = "uri", Url = "url", User = "user", VcsBranchUpdated = "vcs.branch.updated",
-        Video = "video", Webrtc = "webrtc", WebsearchUpdated = "websearch.updated", Websocket = "websocket",
-        WorktreeResolved = "worktree.resolved", WorktreeUpdated = "worktree.updated",
+        Text = "text", TextDelta = "text-delta", Through = "through", Tool = "tool",
+        TuiCommandExecute = "tui.command.execute", TuiPromptAppend = "tui.prompt.append",
+        TuiSessionSelect = "tui.session.select", TuiToastShow = "tui.toast.show", Unpaired = "unpaired", Uri = "uri",
+        Url = "url", User = "user", VcsBranchUpdated = "vcs.branch.updated", Video = "video", Webrtc = "webrtc",
+        WebsearchUpdated = "websearch.updated", Websocket = "websocket", WorktreeResolved = "worktree.resolved",
+        WorktreeUpdated = "worktree.updated",
     }
 }

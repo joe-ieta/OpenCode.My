@@ -622,6 +622,20 @@ pub fn experimental_session_instructions_entry_remove(
     call
 }
 
+/// `POST /api/experimental/session/:sessionID/generate/stream` (`generate.stream`)
+pub fn experimental_session_generate_stream(
+    input: &ExperimentalSessionGenerateStreamInput,
+) -> Call<Sse<ExperimentalSessionGenerateStreamOutput>> {
+    let mut call = Call::new("POST", String::new(), Reply::Sse, 200, &[400, 401, 404, 503]);
+    call.path = format!("/api/experimental/session/{}/generate/stream", call.param(&input.session_id));
+    call.object();
+    call.field("prompt", &input.prompt);
+    if let Some(value) = &input.experimental {
+        call.field("experimental", value);
+    }
+    call
+}
+
 /// `GET /api/experimental/session/:sessionID/log` (`log`)
 pub fn experimental_session_log(input: &ExperimentalSessionLogInput) -> Call<Sse<ExperimentalSessionLogOutput>> {
     let mut call = Call::new("GET", String::new(), Reply::Sse, 200, &[400, 401, 404]);
@@ -2679,6 +2693,14 @@ pub fn probe(name: &str, input: &serde_json::Value) -> Option<Result<Call<serde_
             Ok(experimental_session_instructions_entry_remove(&ExperimentalSessionInstructionsEntryRemoveInput {
                 session_id: field(input, "sessionID")?,
                 key: field(input, "key")?,
+            })
+            .cast())
+        })()),
+        "experimental.session.generate.stream" => Some((|| {
+            Ok(experimental_session_generate_stream(&ExperimentalSessionGenerateStreamInput {
+                session_id: field(input, "sessionID")?,
+                prompt: field(input, "prompt")?,
+                experimental: field(input, "experimental")?,
             })
             .cast())
         })()),

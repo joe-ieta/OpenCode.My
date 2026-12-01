@@ -508,15 +508,12 @@ test("Session Go keeps a multi-round side conversation beside its overview witho
     seed: { storage: { [SESSION_GO_SETTINGS]: sessionGoEnabled } },
     pageMessages: pageMessagesOf(sessionGoMessages()),
     onPrompt: (input) => prompts.push(input),
-    generate: (input) => {
-      generations.push(input)
-
-      return {
-        text: generations.length === 1 ? "Build the Go side conversation." : "Confirm the panel layout.",
-        tokens: { input: 100, output: 20, reasoning: 5, cache: { read: 10, write: 0 } },
-        cost: 0.0001,
-      }
-    },
+    onGenerateStream: (input) => generations.push(input),
+    generate: () => ({
+      text: generations.length === 1 ? "Build the Go side conversation." : "Confirm the panel layout.",
+      tokens: { input: 100, output: 20, reasoning: 5, cache: { read: 10, write: 0 } },
+      cost: 0.0001,
+    }),
   })
 
   const overview = page.locator('[data-component="session-go-floating"]')

@@ -5756,6 +5756,15 @@ export type Client = {
                 sessionID: string,
                 sanitize: boolean?,
             }) -> (SessionTransferData?, string?),
+            generate: {
+                stream: (input: {
+                    sessionID: string,
+                    prompt: string,
+                    experimental: {
+                        model: ModelRef?,
+                    }?,
+                }) -> (nil, string?),
+            },
             import: (input: {
                 info: SessionInfo,
                 messages: { any },

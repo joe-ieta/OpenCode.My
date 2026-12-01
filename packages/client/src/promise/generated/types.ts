@@ -586,6 +586,12 @@ export type UsageLimitsBudgetModel = { providerID: ProviderID; modelID: string; 
 
 export type SessionGenerateResponse = { data: { text: string; tokens: TokenUsageInfo; cost: MoneyUSD } }
 
+export type SessionGenerateStreamEvent =
+  | { type: "text-delta"; text: string }
+  | { type: "finish"; text: string; tokens: TokenUsageInfo; cost: MoneyUSD }
+  | { type: "error"; reason: "timeout" | "incomplete" | "error"; message: string }
+  | { type: "heartbeat" }
+
 export type FileSystemEntry = { path: RelativePath; type: "file" | "directory" }
 
 export type SessionRevert = {
@@ -4357,6 +4363,16 @@ export type ExperimentalSessionInstructionsEntryPutOutput = void
 export type ExperimentalSessionInstructionsEntryRemoveInput = { readonly sessionID: string; readonly key: string }
 
 export type ExperimentalSessionInstructionsEntryRemoveOutput = void
+
+export type ExperimentalSessionGenerateStreamInput = {
+  readonly sessionID: string
+  readonly prompt: string
+  readonly experimental?:
+    | { readonly model?: { readonly id: string; readonly providerID: string; readonly variant?: string } }
+    | undefined
+}
+
+export type ExperimentalSessionGenerateStreamOutput = SessionGenerateStreamEvent
 
 export type ExperimentalSessionLogInput = {
   readonly sessionID: string

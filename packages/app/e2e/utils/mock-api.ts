@@ -545,6 +545,16 @@ const Group = HttpApiGroup.make("mock")
     }),
   )
   .add(
+    HttpApiEndpoint.post("sessionGenerateStream", "/api/experimental/session/:sessionID/generate/stream", {
+      params: SessionParams,
+      payload: Schema.Struct({
+        prompt: Schema.String,
+        experimental: Schema.Struct({ model: Schema.optional(Model.Ref) }).pipe(Schema.optional),
+      }),
+      success: Schema.String.pipe(HttpApiSchema.asText({ contentType: "text/event-stream" })),
+    }),
+  )
+  .add(
     HttpApiEndpoint.post("sessionSwitchAgent", "/api/session/:sessionID/agent", {
       params: SessionParams,
       payload: JsonPayload,

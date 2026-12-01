@@ -102,6 +102,8 @@ import type {
   ExperimentalSessionInstructionsEntryPutOutput,
   ExperimentalSessionInstructionsEntryRemoveInput,
   ExperimentalSessionInstructionsEntryRemoveOutput,
+  ExperimentalSessionGenerateStreamInput,
+  ExperimentalSessionGenerateStreamOutput,
   ExperimentalSessionLogInput,
   ExperimentalSessionLogOutput,
   MessageListInput,
@@ -1224,6 +1226,23 @@ export function make(options: ClientOptions) {
                 requestOptions,
               ),
           },
+        },
+        generate: {
+          stream: (
+            input: ExperimentalSessionGenerateStreamInput,
+            requestOptions?: RequestOptions,
+          ): AsyncIterable<ExperimentalSessionGenerateStreamOutput> =>
+            sse<ExperimentalSessionGenerateStreamOutput>(
+              {
+                method: "POST",
+                path: `/api/experimental/session/${encodeURIComponent(input.sessionID)}/generate/stream`,
+                body: { prompt: input["prompt"], experimental: input["experimental"] },
+                successStatus: 200,
+                declaredStatuses: [400, 401, 404, 503],
+                empty: false,
+              },
+              requestOptions,
+            ),
         },
         log: (
           input: ExperimentalSessionLogInput,

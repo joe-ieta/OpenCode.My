@@ -50,6 +50,7 @@ import { SessionEvent } from "./session/event.js"
 import { SessionInbox } from "./session/inbox.js"
 import { InstructionState } from "./session/instruction-state.js"
 import { SessionGenerate } from "./session/generate.js"
+import type { SessionGenerateEvent } from "@opencode/schema/session-generate"
 import { SessionCommand } from "./session/command.js"
 import {
   SessionMove,
@@ -235,6 +236,10 @@ export interface Interface {
   readonly generate: (
     input: Omit<SessionGenerate.Input, "session"> & { sessionID: SessionSchema.ID },
   ) => Effect.Effect<SessionGenerate.Result, NotFoundError | SessionGenerate.Error>
+  /** Streams one transient generation from current Session context without admitting input or mutating history. */
+  readonly generateStream: (
+    input: Omit<SessionGenerate.Input, "session"> & { sessionID: SessionSchema.ID },
+  ) => Effect.Effect<Stream.Stream<SessionGenerateEvent.StreamEvent, never>, NotFoundError | SessionGenerate.Error>
   readonly command: (input: {
     sessionID: SessionSchema.ID
     command: string
@@ -523,6 +528,16 @@ const layer = Layer.effect(
         const session = yield* result.get(input.sessionID)
         const { sessionID: _, ...rest } = input
         return yield* SessionGenerate.generate({ ...rest, session }).pipe(
+          Effect.provideService(Instance.Service, instances),
+          Effect.provideService(Database.Service, database),
+          Effect.provideService(LLMClient.Service, llm),
+          Effect.provideService(Bus.Service, bus),
+        )
+      }),
+      generateStream: Effect.fn("Session.generateStream")(function* (input) {
+        const session = yield* result.get(input.sessionID)
+        const { sessionID: _, ...rest } = input
+        return yield* SessionGenerate.stream({ ...rest, session }).pipe(
           Effect.provideService(Instance.Service, instances),
           Effect.provideService(Database.Service, database),
           Effect.provideService(LLMClient.Service, llm),
