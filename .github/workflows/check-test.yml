@@ -372,27 +372,3 @@ jobs:
         run: |
           echo "affected packages: $AFFECTED, browser test legs: $SUITES (expected $EXPECTED)"
           test "$AFFECTED" = success && test "$SUITES" = "$EXPECTED"
-
-  pr34-codegen:
-    name: Regenerate protocol outputs for review
-    if: github.event_name == 'pull_request' && github.event.pull_request.number == 34
-    runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
-      - uses: ./.github/actions/setup-bun
-      - name: Run repository generators
-        run: |
-          bun run --cwd packages/client generate
-          bun run --cwd packages/protocol generate
-          bun run --cwd packages/cli-rs script/gen/api.ts
-          bun run --cwd packages/cli-rs script/gen/plugin-types-luau.ts
-      - name: Print the generated diff
-        run: |
-          git diff --stat
-          echo 'OPENCODE_GENERATED_DIFF_BEGIN'
-          git -c core.quotePath=false diff --no-ext-diff --no-color --binary
-          echo 'OPENCODE_GENERATED_DIFF_END'
-          git diff --check

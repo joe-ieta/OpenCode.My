@@ -2925,6 +2925,7 @@ export type ConfigEntry =
           openai_compatible_discovery?: boolean
           model_speeds?: boolean
           full_codemode?: boolean
+          session_go_streaming?: boolean
           codemode_agents?: boolean
           machines?: boolean
           home_memory?: boolean
