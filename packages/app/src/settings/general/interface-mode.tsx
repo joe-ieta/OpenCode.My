@@ -156,7 +156,7 @@ function ModeSketch(props: {
                 </For>
               }
             >
-              <For each={props.mode === "inbox" ? inboxRows : listRows}>
+              <For each={props.mode === "inbox" ? inboxRows : props.mode === "sidebar" ? sidebarRows : listRows}>
                 {(row) => (
                   <Show when={row !== "heading"} fallback={<span data-slot="sketch-heading" />}>
                     <span data-slot="sketch-row" data-detail="" data-status={row === "session" ? undefined : row} />
@@ -189,3 +189,6 @@ function ModeCheck() {
 const inboxRows = ["heading", "approval", "done", "heading", "working", "working"] as const
 
 const listRows = ["heading", "session", "session", "heading", "session", "session"] as const
+
+// The side bar groups projects and sessions, with the sessions still running kept in view.
+const sidebarRows = ["heading", "working", "heading", "session", "session"] as const
