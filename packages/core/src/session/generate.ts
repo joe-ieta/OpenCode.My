@@ -1,8 +1,17 @@
 export * as SessionGenerate from "./generate.js"
 
 import type { FileSystem } from "../filesystem.js"
-import { AIError, LLMClient, Message, SystemPart, ToolChoice } from "@opencode/ai/effect"
-import { Effect, type JsonSchema } from "effect"
+import {
+  AIError,
+  LLMClient,
+  LLMEvent,
+  LLMResponse,
+  Message,
+  SystemPart,
+  ToolChoice,
+  UnsupportedOperationError,
+} from "@opencode/ai/effect"
+import { Duration, Effect, Stream, type JsonSchema } from "effect"
 import { Agent } from "../agent.js"
 import { Bus } from "../bus.js"
 import { Database } from "../database/database.js"
@@ -21,6 +30,7 @@ import type { Snapshot } from "../tool.js"
 import type { SessionRunnerModel } from "./runner/model.js"
 import type { SessionSchema } from "./schema.js"
 import { SessionUsage } from "./usage.js"
+import type { SessionGenerateEvent } from "@opencode/schema/session-generate"
 
 export type Error =
   | AgentNotFoundError
@@ -50,6 +60,64 @@ export interface Input {
   readonly output?: JsonSchema.JsonSchema
 }
 
+const prepare = Effect.fn("SessionGenerate.prepare")(function* (input: Input, database: Database.Interface) {
+  const context = yield* SessionContext.Service
+  // Without history, skip context.select() (MCP flush, tool snapshot, and instruction loading) so parallel llm() calls
+  // don't pay full session-preflight overhead only to discard the result.
+  return yield* input.history === false
+    ? Effect.gen(function* () {
+        const agent = input.session.agent ?? Agent.defaultID
+        const model = yield* context.resolveModel(
+          input.model === undefined ? input.session : { ...input.session, model: input.model },
+          { kind: "generate", agent },
+        )
+        const req = yield* context.request.generate({
+          session: input.session,
+          agent,
+          model,
+          tools: input.output === undefined ? undefined : outputTools(input.output),
+          system: input.system === undefined ? [] : [SystemPart.make(input.system)],
+          messages: [Message.user(input.prompt)],
+          ...(input.output === undefined ? {} : { toolChoice: OUTPUT_TOOL }),
+        })
+        return { session: input.session, model, prepared: req }
+      })
+    : Effect.gen(function* () {
+        const selection = yield* context.select(input.session.id)
+        const model = yield* context.resolveModel(
+          input.model === undefined ? selection.session : { ...selection.session, model: input.model },
+          { kind: "generate", agent: selection.agent.id },
+        )
+        const history = yield* SessionHistory.preview(
+          database.db,
+          selection.session.id,
+          selection.instructions,
+          model.ref,
+        )
+        const transcript = SessionModelRequest.baseTranscript({
+          agent: selection.agent.info,
+          model,
+          tools: selection.tools,
+          initial: history.initial,
+          messages: history.messages,
+        })
+        const req = yield* context.request.generate({
+          session: selection.session,
+          agent: selection.agent.id,
+          model,
+          tools: input.output === undefined ? selection.tools : outputTools(input.output),
+          system: [...transcript.system, ...(input.system === undefined ? [] : [SystemPart.make(input.system)])],
+          messages: [
+            ...transcript.messages,
+            ...(history.instructionUpdate ? [Message.system(history.instructionUpdate)] : []),
+            Message.user(input.prompt),
+          ],
+          ...(input.output === undefined ? {} : { toolChoice: OUTPUT_TOOL }),
+        })
+        return { session: selection.session, model, prepared: req }
+      })
+})
+
 /**
  * Generates text from current Session context without mutating history.
  * Usage is reported like a step's and added to the Session's totals.
@@ -62,61 +130,7 @@ export const generate = Effect.fn("SessionGenerate.generate")(function* (input: 
 
   return yield* Effect.gen(function* () {
     yield* Plugin.awaitActivation
-    const context = yield* SessionContext.Service
-    // Without history, skip context.select() (MCP flush, tool snapshot, and instruction loading) so parallel llm() calls
-    // don't pay full session-preflight overhead only to discard the result.
-    const prepared = yield* input.history === false
-      ? Effect.gen(function* () {
-          const agent = input.session.agent ?? Agent.defaultID
-          const model = yield* context.resolveModel(
-            input.model === undefined ? input.session : { ...input.session, model: input.model },
-            { kind: "generate", agent },
-          )
-          const req = yield* context.request.generate({
-            session: input.session,
-            agent,
-            model,
-            tools: input.output === undefined ? undefined : outputTools(input.output),
-            system: input.system === undefined ? [] : [SystemPart.make(input.system)],
-            messages: [Message.user(input.prompt)],
-            ...(input.output === undefined ? {} : { toolChoice: OUTPUT_TOOL }),
-          })
-          return { session: input.session, model, prepared: req }
-        })
-      : Effect.gen(function* () {
-          const selection = yield* context.select(input.session.id)
-          const model = yield* context.resolveModel(
-            input.model === undefined ? selection.session : { ...selection.session, model: input.model },
-            { kind: "generate", agent: selection.agent.id },
-          )
-          const history = yield* SessionHistory.preview(
-            database.db,
-            selection.session.id,
-            selection.instructions,
-            model.ref,
-          )
-          const transcript = SessionModelRequest.baseTranscript({
-            agent: selection.agent.info,
-            model,
-            tools: selection.tools,
-            initial: history.initial,
-            messages: history.messages,
-          })
-          const req = yield* context.request.generate({
-            session: selection.session,
-            agent: selection.agent.id,
-            model,
-            tools: input.output === undefined ? selection.tools : outputTools(input.output),
-            system: [...transcript.system, ...(input.system === undefined ? [] : [SystemPart.make(input.system)])],
-            messages: [
-              ...transcript.messages,
-              ...(history.instructionUpdate ? [Message.system(history.instructionUpdate)] : []),
-              Message.user(input.prompt),
-            ],
-            ...(input.output === undefined ? {} : { toolChoice: OUTPUT_TOOL }),
-          })
-          return { session: selection.session, model, prepared: req }
-        })
+    const prepared = yield* prepare(input, database)
     yield* Effect.logInfo("sending session generation request", {
       sessionID: prepared.session.id,
       providerID: prepared.model.ref.providerID,
@@ -150,6 +164,108 @@ export const generate = Effect.fn("SessionGenerate.generate")(function* (input: 
     return { text: response.text, ...(call === undefined ? {} : { output: call.input }), ...usage }
   }).pipe(instances.provide(input.session))
 })
+
+/**
+ * Streams one transient generation from current Session context. Text arrives as the provider produces it, then exactly
+ * one `finish` or `error` event ends the stream. Errors are data events so a connection can carry partial output.
+ */
+export const stream = Effect.fn("SessionGenerate.stream")(function* (input: Input) {
+  const instances = yield* Instance.Service
+  const database = yield* Database.Service
+  const llm = yield* LLMClient.Service
+  const bus = yield* Bus.Service
+
+  return yield* Effect.gen(function* () {
+    if (input.output !== undefined)
+      return yield* new AIError({
+        reason: new UnsupportedOperationError({
+          message: "Streaming generation does not support structured output.",
+          operation: "generate",
+        }),
+      })
+    const prepared = yield* prepare(input, database)
+    yield* Effect.logInfo("sending session generation request", {
+      sessionID: prepared.session.id,
+      providerID: prepared.model.ref.providerID,
+      modelID: prepared.model.ref.id,
+    })
+    const decide = yield* ModelRetry.policy
+
+    type StreamState = {
+      readonly events: LLMEvent[]
+      text: string
+      emitted: boolean
+      terminal: boolean
+    }
+    const output = (current: StreamState, events: ReadonlyArray<SessionGenerateEvent.StreamEvent>) =>
+      [current, events] as const
+    const attempt = (): Stream.Stream<SessionGenerateEvent.StreamEvent, never> => {
+      const state: StreamState = { events: [], text: "", emitted: false, terminal: false }
+      return llm.stream(prepared.prepared.request, prepared.prepared.options).pipe(
+        Stream.mapAccumEffect(
+          () => state,
+          (current, event) =>
+            Effect.gen(function* () {
+              current.events.push(event)
+              if (event.type === "text-delta") {
+                if (!event.text) return output(current, [])
+                current.text += event.text
+                current.emitted = true
+                return output(current, [{ type: "text-delta", text: event.text }])
+              }
+              if (event.type !== "finish") return output(current, [])
+              if (current.terminal) return output(current, [])
+              const response = LLMResponse.fromEvents(current.events)
+              const usage = SessionUsage.record(response?.usage ?? event.usage, prepared.model.cost)
+              yield* bus.publish(SessionEvent.UsageRecorded, {
+                sessionID: prepared.session.id,
+                source: "generate",
+                ...usage,
+              })
+              current.terminal = true
+              return output(current, [
+                { type: "finish", text: response?.text ?? current.text, tokens: usage.tokens, cost: usage.cost },
+              ])
+            }),
+        ),
+        // A provider stream that closes without a finish is as unusable as a failure, but it fails successfully.
+        Stream.concat(
+          Stream.suspend(() =>
+            state.terminal
+              ? Stream.empty
+              : Stream.make(failureEvent("incomplete", "The model response ended before it finished.")),
+          ),
+        ),
+        Stream.catch((error) => {
+          if (state.terminal) return Stream.empty
+          if (state.emitted) return Stream.make(failureEvent(timeoutReason(error), error.message))
+          return Stream.unwrap(
+            Effect.gen(function* () {
+              const decision = yield* decide({ cause: error, retry: error.isRetryable })
+              if (!decision?.retry) return Stream.make(failureEvent(timeoutReason(error), error.message))
+              yield* Effect.sleep(Duration.millis(decision.delay))
+              return attempt()
+            }),
+          )
+        }),
+      )
+    }
+
+    return attempt()
+  }).pipe(instances.provide(input.session))
+})
+
+const failureEvent = (
+  reason: "timeout" | "incomplete" | "error",
+  message: string,
+): SessionGenerateEvent.StreamEvent => ({ type: "error", reason, message })
+
+const timeoutReason = (error: AIError): "timeout" | "error" =>
+  error.reason._tag === "Timeout" ||
+  (error.reason._tag === "Transport" &&
+    (error.reason.code === "Timeout" || error.reason.code === "idle-timeout"))
+    ? "timeout"
+    : "error"
 
 const isToolChoiceRejected = (error: unknown): error is AIError => {
   if (!(error instanceof AIError)) return false

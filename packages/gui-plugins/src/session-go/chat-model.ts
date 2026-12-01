@@ -1,5 +1,6 @@
-import { createMemo, createSignal, onCleanup } from "solid-js"
+import { batch, createMemo, createSignal, onCleanup } from "solid-js"
 import { usePlugin, type MountedSession } from "@opencode/plugin/gui"
+import type { SessionGenerateOutput } from "@opencode/client/promise"
 import { Model } from "@opencode/schema/model"
 import { Provider } from "@opencode/schema/provider"
 import { Money } from "@opencode/schema/money"
@@ -8,10 +9,27 @@ import type SessionGo from "./index"
 import type { ChatTurn } from "./chat-schema"
 import { chatPrompt, transitionChat, type ChatEvent, type ChatState } from "./chat-machine"
 
+// The main event stream aborts after 45 seconds without bytes. The generation endpoint sends a heartbeat every
+// 15 seconds, so this only fires when the connection is actually dead, not while a model is reasoning quietly.
+const STREAM_IDLE_TIMEOUT_MS = 45_000
+
+// Match the main session's delta batching instead of rendering every provider token.
+const STREAM_RENDER_INTERVAL_MS = 100
+
+type ChatRequest = {
+  readonly controller: AbortController
+  timedOut: boolean
+  disposed: boolean
+  timer?: ReturnType<typeof setTimeout>
+  dispose: () => void
+}
+
 export function createGoChat(session: () => MountedSession) {
   const ctx = usePlugin<typeof SessionGo>()
   const store = () => ctx.stores.chat(session())
   const [state, setState] = createSignal<ChatState>({ status: "idle" })
+  // Text is live only until a terminal event; the store keeps answers that survive a reload.
+  const [live, setLive] = createSignal<{ turn: string; text: string }>()
 
   const modelInfo = createMemo(() => {
     const current = session()
@@ -53,7 +71,7 @@ export function createGoChat(session: () => MountedSession) {
   )
 
   // Resource handles only; the machine owns request identity and every terminal state.
-  const requests = new Map<string, AbortController>()
+  const requests = new Map<string, ChatRequest>()
 
   const dispatch = (event: ChatEvent) => {
     const previous = state()
@@ -63,65 +81,200 @@ export function createGoChat(session: () => MountedSession) {
     setState(next)
 
     if (previous.status === "running") {
-      const controller = requests.get(previous.id)
+      const request = requests.get(previous.id)
       requests.delete(previous.id)
 
-      if (controller && event.type !== "succeeded") controller.abort()
+      if (request) {
+        request.dispose()
+
+        if (event.type !== "succeeded") request.controller.abort()
+      }
     }
 
     return true
+  }
+
+  const streamingText = (turnID: string) => {
+    const value = live()
+
+    return value?.turn === turnID ? value.text : undefined
+  }
+
+  const appendLive = (turnID: string, text: string) => {
+    if (!text) return
+    const current = live()
+    setLive({ turn: turnID, text: current?.turn === turnID ? current.text + text : text })
   }
 
   const generate = (turn: ChatTurn) => {
     const id = uuid()
 
     if (!dispatch({ type: "requested", id, turn: turn.id })) return
+    setLive(undefined)
     const target = session()
     const saved = ctx.stores.chat(target)
     const controller = new AbortController()
-    // No fixed overall timeout: the main session has none either. The provider transport owns header and idle
-    // timeouts, and the user can cancel from the panel; a 5 minute cap here made slow reasoning look like a model error.
-    requests.set(id, controller)
-    target.server.client.session
-      .generate(
-        {
-          sessionID: target.id,
-          prompt: chatPrompt(saved.value?.turns ?? [], turn.question),
-          experimental: saved.value?.model ? { model: saved.value.model } : undefined,
-        },
-        { signal: AbortSignal.any([ctx.signal, controller.signal]) },
-      )
-      .then(
-        (reply) => {
-          const answer = reply.text.trim()
+    let pending = ""
+    let flushTimer: ReturnType<typeof setTimeout> | undefined
 
-          if (!answer) {
-            dispatch({ type: "failed", id, reason: "empty" })
+    const request: ChatRequest = {
+      controller,
+      timedOut: false,
+      disposed: false,
+      dispose: () => {
+        request.disposed = true
 
-            return
+        if (request.timer) clearTimeout(request.timer)
+        request.timer = undefined
+
+        if (flushTimer) clearTimeout(flushTimer)
+        flushTimer = undefined
+      },
+    }
+
+    const current = () => {
+      const value = state()
+
+      return value.status === "running" && value.id === id
+    }
+
+    // Publish accumulated deltas in one store-independent signal write.
+    const flush = () => {
+      if (flushTimer) clearTimeout(flushTimer)
+      flushTimer = undefined
+
+      if (!current()) {
+        pending = ""
+
+        return
+      }
+
+      const text = pending
+      pending = ""
+      appendLive(turn.id, text)
+    }
+
+    const append = (text: string) => {
+      if (!text) return
+      pending += text
+
+      if (!flushTimer) flushTimer = setTimeout(flush, STREAM_RENDER_INTERVAL_MS)
+    }
+
+    const touch = () => {
+      if (request.disposed || request.timedOut) return
+
+      if (request.timer) clearTimeout(request.timer)
+      request.timer = setTimeout(() => {
+        request.timedOut = true
+        controller.abort(new Error("Go chat stream stalled"))
+      }, STREAM_IDLE_TIMEOUT_MS)
+    }
+
+    const finish = (reply: SessionGenerateOutput) => {
+      const answer = reply.text.trim()
+      if (!answer) {
+        setLive(undefined)
+        dispatch({ type: "failed", id, reason: "empty" })
+        return
+      }
+
+      batch(() => {
+        saved.update((draft) => {
+          const item = draft.turns.find((item) => item.id === turn.id)
+          if (!item) return
+          item.answer = answer
+          item.tokens = reply.tokens
+          item.cost = Money.USD.make(reply.cost)
+        })
+        setLive(undefined)
+        dispatch({ type: "succeeded", id })
+      })
+    }
+
+    const input = {
+      sessionID: target.id,
+      prompt: chatPrompt(saved.value?.turns ?? [], turn.question),
+      experimental: saved.value?.model ? { model: saved.value.model } : undefined,
+    }
+    const signal = AbortSignal.any([ctx.signal, controller.signal])
+    requests.set(id, request)
+    touch()
+    void (async () => {
+      try {
+        // Select the endpoint before generating, so fallback cannot submit the same question twice.
+        const flags = await target.server.client.experimental.flag
+          .get({ location: { directory: target.directory } }, { signal })
+          .catch(() => undefined)
+        if (!current()) return
+        signal.throwIfAborted()
+        if (flags?.data.session_go_streaming !== true) {
+          if (request.timer) clearTimeout(request.timer)
+          request.timer = undefined
+          const reply = await target.server.client.session.generate(input, { signal })
+          if (current()) finish(reply)
+          return
+        }
+
+        touch()
+        for await (const event of target.server.client.experimental.session.generate.stream(input, {
+          signal,
+          onActivity: touch,
+        })) {
+          if (!current()) return
+
+          switch (event.type) {
+            case "heartbeat":
+              break
+            case "text-delta":
+              append(event.text)
+              break
+            case "finish": {
+              flush()
+              finish({ ...event, text: event.text || streamingText(turn.id) || "" })
+
+              return
+            }
+
+            case "error":
+              flush()
+              dispatch({ type: "failed", id, reason: event.reason, message: event.message })
+
+              return
           }
+        }
 
-          if (!dispatch({ type: "succeeded", id })) return
-          saved.update((draft) => {
-            const item = draft.turns.find((item) => item.id === turn.id)
+        if (!current()) return
+        flush()
+        dispatch({ type: "failed", id, reason: "incomplete" })
+      } catch (cause) {
+        if (!current()) return
+        flush()
 
-            if (!item) return
-            item.answer = answer
-            item.tokens = reply.tokens
-            item.cost = Money.USD.make(reply.cost)
-          })
-        },
-        (cause) =>
+        if (request.timedOut) dispatch({ type: "failed", id, reason: "timeout" })
+        else
           dispatch({
             type: "failed",
             id,
             reason: "error",
             message: cause instanceof Error ? cause.message : String(cause),
-          }),
-      )
+          })
+      } finally {
+        request.dispose()
+
+        if (requests.get(id) === request) requests.delete(id)
+      }
+    })()
   }
 
   const busy = () => state().status === "running"
+
+  const running = (id: string) => {
+    const current = state()
+
+    return current.status === "running" && current.turn === id
+  }
+
   const pending = () => store().value?.turns.find((turn) => turn.answer === undefined)
 
   const cancel = () => {
@@ -129,13 +282,17 @@ export function createGoChat(session: () => MountedSession) {
 
     if (!turn) return
     dispatch({ type: "cancelled" })
+    setLive(undefined)
     store().update((draft) => {
       draft.draft = turn.question
       draft.turns = draft.turns.filter((item) => item.id !== turn.id)
     })
   }
 
-  onCleanup(() => dispatch({ type: "disposed" }))
+  onCleanup(() => {
+    dispatch({ type: "disposed" })
+    setLive(undefined)
+  })
 
   return {
     ready: () => store().ready(),
@@ -173,6 +330,7 @@ export function createGoChat(session: () => MountedSession) {
     clear: () => {
       if (!store().ready()) return
       dispatch({ type: "cancelled" })
+      setLive(undefined)
       store().update((draft) => {
         draft.turns = []
         draft.draft = ""
@@ -186,21 +344,25 @@ export function createGoChat(session: () => MountedSession) {
       }),
     busy,
     canSend: () => store().ready() && !busy() && !pending() && !!store().value?.draft.trim(),
-    running: (id: string) => {
-      const current = state()
-
-      return current.status === "running" && current.turn === id
-    },
+    running,
+    streaming: streamingText,
     failure: (id: string) => {
       const current = state()
 
       if (current.status === "failed" && current.turn === id) {
         if (current.reason === "error") return current.message ?? ctx.t("chat.error")
 
+        if (current.reason === "incomplete") return ctx.t("chat.incomplete")
+
         return ctx.t(current.reason === "empty" ? "chat.emptyAnswer" : "chat.timeout")
       }
 
-      return ctx.t("chat.interrupted")
+      const turn = store().value?.turns.find((item) => item.id === id)
+
+      // A turn persisted without an answer was interrupted by a reload or a closed window.
+      if (turn && turn.answer === undefined && !running(id)) return ctx.t("chat.interrupted")
+
+      return undefined
     },
     send: () => {
       if (!store().ready() || busy() || pending()) return

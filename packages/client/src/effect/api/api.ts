@@ -628,6 +628,30 @@ export type ExperimentalSessionInstructionsEntryRemoveOperation<E = never> = (
   input: ExperimentalSessionInstructionsEntryRemoveInput,
 ) => Effect.Effect<ExperimentalSessionInstructionsEntryRemoveOutput, E>
 
+export type ExperimentalSessionGenerateStreamInput = {
+  readonly sessionID: Session.ID
+  readonly prompt: string
+  readonly experimental?: { readonly model?: Model.Ref | undefined } | undefined
+}
+export type ExperimentalSessionGenerateStreamOutput =
+  | { readonly type: "text-delta"; readonly text: string }
+  | {
+      readonly type: "finish"
+      readonly text: string
+      readonly tokens: {
+        readonly input: number
+        readonly output: number
+        readonly reasoning: number
+        readonly cache: { readonly read: number; readonly write: number }
+      }
+      readonly cost: Money.USD
+    }
+  | { readonly type: "error"; readonly reason: "timeout" | "incomplete" | "error"; readonly message: string }
+  | { readonly type: "heartbeat" }
+export type ExperimentalSessionGenerateStreamOperation<E = never> = (
+  input: ExperimentalSessionGenerateStreamInput,
+) => Stream.Stream<ExperimentalSessionGenerateStreamOutput, E>
+
 export type ExperimentalSessionLogInput = {
   readonly sessionID: Session.ID
   readonly after?: Event.Seq | undefined
@@ -1470,6 +1494,7 @@ export interface ExperimentalSessionApi<E = never> {
       readonly remove: ExperimentalSessionInstructionsEntryRemoveOperation<E>
     }
   }
+  readonly generate: { readonly stream: ExperimentalSessionGenerateStreamOperation<E> }
   readonly log: ExperimentalSessionLogOperation<E>
 }
 

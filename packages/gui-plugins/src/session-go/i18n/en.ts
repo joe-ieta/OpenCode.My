@@ -46,6 +46,7 @@ export default {
   "chat.emptyAnswer": "The model replied without any text. Try again.",
   "chat.timeout": "The model took too long to reply. Try again.",
   "chat.interrupted": "This answer was interrupted. You can retry or edit the question.",
+  "chat.incomplete": "The connection ended before the answer finished. Try again.",
   "tab.title": "Session Go",
   "mobile.title": "Session Go",
   "header.open": "Open Session Go",

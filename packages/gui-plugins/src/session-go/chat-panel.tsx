@@ -29,7 +29,10 @@ export default function GoChatPanel(props: {
   const revision = createMemo(() =>
     props.model
       .turns()
-      .map((turn) => `${turn.id}:${turn.answer?.length ?? 0}`)
+      .map(
+        (turn) =>
+          `${turn.id}:${turn.answer?.length ?? props.model.streaming(turn.id)?.length ?? 0}:${props.model.failure(turn.id)?.length ?? 0}`,
+      )
       .join("\n"),
   )
 
@@ -64,6 +67,24 @@ export default function GoChatPanel(props: {
 
     if (confirmed) props.model.clear()
   }
+
+  const failure = (id: string) => (
+    <Show when={props.model.failure(id)}>
+      {(message) => (
+        <div role="alert" class="flex flex-col items-start gap-2">
+          <p class="text-12-regular text-text-weak">{message()}</p>
+          <div class="flex gap-1">
+            <Button size="small" variant="outline" onClick={props.model.retry}>
+              {ctx.t("chat.retry")}
+            </Button>
+            <Button size="small" variant="ghost-muted" onClick={props.model.cancel}>
+              {ctx.t("chat.edit")}
+            </Button>
+          </div>
+        </div>
+      )}
+    </Show>
+  )
 
   const modelHint = () => (
     <div class="flex min-w-56 flex-col gap-1 text-12-regular">
@@ -213,60 +234,60 @@ export default function GoChatPanel(props: {
           >
             <div class="flex flex-col gap-6">
               <For each={props.model.turns()}>
-                {(turn) => (
-                  <article class="flex min-w-0 flex-col gap-3">
-                    <p
-                      class="max-w-[96%] self-end whitespace-pre-wrap break-words rounded-lg bg-background-stronger px-3 py-2 text-13-regular text-text-strong"
-                      dir="auto"
-                    >
-                      {turn.question}
-                    </p>
-                    <Show
-                      when={turn.answer}
-                      fallback={
-                        <Show
-                          when={props.model.running(turn.id)}
-                          fallback={
-                            <div role="alert" class="flex flex-col items-start gap-2">
-                              <p class="text-12-regular text-text-weak">{props.model.failure(turn.id)}</p>
-                              <div class="flex gap-1">
-                                <Button size="small" variant="outline" onClick={props.model.retry}>
-                                  {ctx.t("chat.retry")}
-                                </Button>
-                                <Button size="small" variant="ghost-muted" onClick={props.model.cancel}>
-                                  {ctx.t("chat.edit")}
-                                </Button>
-                              </div>
-                            </div>
-                          }
-                        >
-                          <div role="status" class="text-13-regular text-text-weak">
-                            <TextShimmer text={ctx.t("chat.working")} active />
-                          </div>
-                        </Show>
-                      }
-                    >
-                      {(answer) => (
-                        <div class="min-w-0">
-                          <Markdown text={answer()} class="text-13-regular" />
-                          <Button
-                            size="small"
-                            variant="ghost-muted"
-                            class="mt-1"
-                            onClick={() =>
-                              void ctx.system
-                                .copy(answer())
-                                .catch(() => showToast({ title: ctx.t("common.requestFailed") }))
-                            }
+                {(turn) => {
+                  const answer = () => turn.answer ?? props.model.streaming(turn.id)
+
+                  return (
+                    <article class="flex min-w-0 flex-col gap-3">
+                      <p
+                        class="max-w-[96%] self-end whitespace-pre-wrap break-words rounded-lg bg-background-stronger px-3 py-2 text-13-regular text-text-strong"
+                        dir="auto"
+                      >
+                        {turn.question}
+                      </p>
+                      <Show
+                        when={answer()}
+                        fallback={
+                          <Show
+                            when={props.model.running(turn.id)}
+                            fallback={failure(turn.id)}
                           >
-                            <Icon name="copy" />
-                            {ctx.t("chat.copy")}
-                          </Button>
-                        </div>
-                      )}
-                    </Show>
-                  </article>
-                )}
+                            <div role="status" class="text-13-regular text-text-weak">
+                              <TextShimmer text={ctx.t("chat.working")} active />
+                            </div>
+                          </Show>
+                        }
+                      >
+                        {(text) => (
+                          <div class="min-w-0">
+                            <Markdown
+                              text={text()}
+                              cacheKey={turn.id}
+                              streaming={props.model.running(turn.id)}
+                              class="text-13-regular"
+                            />
+                            <Show when={!props.model.running(turn.id) && !props.model.failure(turn.id)}>
+                              <Button
+                                size="small"
+                                variant="ghost-muted"
+                                class="mt-1"
+                                onClick={() =>
+                                  void ctx.system
+                                    .copy(text())
+                                    .catch(() => showToast({ title: ctx.t("common.requestFailed") }))
+                                }
+                              >
+                                <Icon name="copy" />
+                                {ctx.t("chat.copy")}
+                              </Button>
+                            </Show>
+                            {failure(turn.id)}
+                          </div>
+                        )}
+                      </Show>
+                    </article>
+                  )
+                }}
               </For>
             </div>
           </Show>

@@ -6,7 +6,7 @@ export type ChatState =
   | {
       readonly status: "failed"
       readonly turn: string
-      readonly reason: "empty" | "timeout" | "error"
+      readonly reason: "empty" | "timeout" | "incomplete" | "error"
       readonly message?: string
     }
   | { readonly status: "disposed" }
@@ -17,7 +17,7 @@ export type ChatEvent =
   | {
       readonly type: "failed"
       readonly id: string
-      readonly reason: "empty" | "timeout" | "error"
+      readonly reason: "empty" | "timeout" | "incomplete" | "error"
       readonly message?: string
     }
   | { readonly type: "cancelled" }

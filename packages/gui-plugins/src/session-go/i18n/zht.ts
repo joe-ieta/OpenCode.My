@@ -48,4 +48,5 @@ export default {
   "chat.emptyAnswer": "模型未回傳任何文字，請重試。",
   "chat.timeout": "模型回應逾時，請重試。",
   "chat.interrupted": "此回答已中斷。你可以重試或編輯問題。",
+  "chat.incomplete": "回答尚未完成連線就中斷了，請重試。",
 } as const

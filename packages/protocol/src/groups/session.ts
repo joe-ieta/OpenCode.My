@@ -5,6 +5,7 @@ import { Session } from "@opencode/schema/session"
 import { SessionStats } from "@opencode/schema/session-stats"
 import { SessionActivity } from "@opencode/schema/session-activity"
 import { TokenUsage } from "@opencode/schema/token-usage"
+import { SessionGenerateEvent } from "@opencode/schema/session-generate"
 import { Money } from "@opencode/schema/money"
 import { InstructionEntry } from "@opencode/schema/instruction-entry"
 import { Project } from "@opencode/schema/project"
@@ -743,6 +744,31 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
             summary: "Generate text from session context",
             description:
               "Generate transient text from the current session context without mutating session history. Its tokens and cost count toward the session's totals.",
+          }),
+        ),
+    )
+    .add(
+      HttpApiEndpoint.post("session.generate.stream", "/api/experimental/session/:sessionID/generate/stream", {
+        params: { sessionID: Session.ID },
+        payload: Schema.Struct({
+          prompt: Schema.String,
+          experimental: Schema.Struct({
+            model: Model.Ref.pipe(optional).annotate({
+              description:
+                "Experimental: may change without compatibility guarantees. Overrides the model for this request without changing the session's model.",
+            }),
+          }).pipe(optional),
+        }),
+        success: HttpApiSchema.StreamSse({ data: SessionGenerateEvent.StreamEvent }),
+        error: [SessionNotFoundError, ServiceUnavailableError],
+      })
+        .middleware(sessionLocationMiddleware)
+        .annotateMerge(
+          OpenApi.annotations({
+            identifier: "experimental.session.generate.stream",
+            summary: "Stream generated text from session context",
+            description:
+              "Experimental: may change without compatibility guarantees. Stream text produced from the current session context without mutating session history, followed by one finish or error event. Heartbeats keep the connection alive while the model is quiet. Its tokens and cost count toward the session's totals.",
           }),
         ),
     )

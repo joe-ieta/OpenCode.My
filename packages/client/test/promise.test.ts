@@ -85,6 +85,7 @@ test("exposes every standard HTTP API group", () => {
     "skill",
     "wait",
     "instructions",
+    "generate",
     "log",
   ])
   expect(Object.keys(client.experimental.voice)).toEqual(["models", "session"])
@@ -1261,3 +1262,39 @@ const modelSwitchedEvent = {
     model: { id: "claude", providerID: "anthropic" },
   },
 }
+
+test("session.generate.stream uses the public SSE contract", async () => {
+  const requests: Array<{ url: string; init?: RequestInit }> = []
+  const events = [
+    { type: "text-delta", text: "Hel" },
+    { type: "heartbeat" },
+    {
+      type: "finish",
+      text: "Hello",
+      tokens: { input: 1, output: 2, reasoning: 0, cache: { read: 0, write: 0 } },
+      cost: 0.001,
+    },
+  ]
+  const client = OpenCode.make({
+    baseUrl: "http://localhost:3000",
+    fetch: async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url
+      requests.push({ url, init })
+      return new Response(events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(""), {
+        headers: { "content-type": "text/event-stream" },
+      })
+    },
+  })
+  const received: unknown[] = []
+  for await (const event of client.experimental.session.generate.stream({
+    sessionID: "ses_test",
+    prompt: "Hello",
+  }))
+    received.push(event)
+
+  expect(received).toEqual(events)
+  expect(requests).toHaveLength(1)
+  expect(requests[0]?.url).toBe("http://localhost:3000/api/experimental/session/ses_test/generate/stream")
+  expect(requests[0]?.init?.method).toBe("POST")
+  expect(JSON.parse(String(requests[0]?.init?.body))).toMatchObject({ prompt: "Hello" })
+})

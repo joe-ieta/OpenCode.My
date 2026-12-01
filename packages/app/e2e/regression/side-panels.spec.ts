@@ -486,6 +486,34 @@ test("Session Go is enabled for a fresh profile", async ({ page }) => {
   await expect(page.locator('[data-component="session-go-fab"]')).toBeVisible()
 })
 
+test("Session Go answers through the original endpoint when the server does not advertise streaming", async ({
+  page,
+}) => {
+  let generated = 0
+  let streamed = 0
+  await openSession(page, {
+    name: "SessionGoLegacyChat",
+    seed: { storage: { [SESSION_GO_SETTINGS]: sessionGoEnabled } },
+    onGenerateStream: () => streamed++,
+    generate: () => {
+      generated++
+      return { text: "Answer from the original endpoint." }
+    },
+  })
+
+  const overview = page.locator('[data-component="session-go-floating"]')
+  const chat = page.locator('[data-component="session-go-chat-floating"]')
+  await page.locator('[data-component="session-go-fab"]').getByRole("button").click()
+  await overview.getByRole("button", { name: "Open Go chat", exact: true }).click()
+  const input = chat.getByRole("textbox", { name: "Ask Go", exact: true })
+  await input.fill("Can this server answer?")
+  await input.press("Enter")
+
+  await expect(chat.getByText("Answer from the original endpoint.", { exact: true })).toBeVisible()
+  expect(generated).toBe(1)
+  expect(streamed).toBe(0)
+})
+
 test("Session Go keeps a multi-round side conversation beside its overview without admitting prompts", async ({
   page,
 }, testInfo) => {
@@ -508,15 +536,13 @@ test("Session Go keeps a multi-round side conversation beside its overview witho
     seed: { storage: { [SESSION_GO_SETTINGS]: sessionGoEnabled } },
     pageMessages: pageMessagesOf(sessionGoMessages()),
     onPrompt: (input) => prompts.push(input),
-    generate: (input) => {
-      generations.push(input)
-
-      return {
-        text: generations.length === 1 ? "Build the Go side conversation." : "Confirm the panel layout.",
-        tokens: { input: 100, output: 20, reasoning: 5, cache: { read: 10, write: 0 } },
-        cost: 0.0001,
-      }
-    },
+    flags: { session_go_streaming: true },
+    onGenerateStream: (input) => generations.push(input),
+    generate: () => ({
+      text: generations.length === 1 ? "Build the Go side conversation." : "Confirm the panel layout.",
+      tokens: { input: 100, output: 20, reasoning: 5, cache: { read: 10, write: 0 } },
+      cost: 0.0001,
+    }),
   })
 
   const overview = page.locator('[data-component="session-go-floating"]')

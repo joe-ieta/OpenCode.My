@@ -1995,6 +1995,7 @@ export type ConfigInfoEncoded = {
         openai_compatible_discovery: boolean?,
         model_speeds: boolean?,
         full_codemode: boolean?,
+        session_go_streaming: boolean?,
         codemode_agents: boolean?,
         machines: boolean?,
         home_memory: boolean?,
@@ -5756,6 +5757,15 @@ export type Client = {
                 sessionID: string,
                 sanitize: boolean?,
             }) -> (SessionTransferData?, string?),
+            generate: {
+                stream: (input: {
+                    sessionID: string,
+                    prompt: string,
+                    experimental: {
+                        model: ModelRef?,
+                    }?,
+                }) -> (nil, string?),
+            },
             import: (input: {
                 info: SessionInfo,
                 messages: { any },

@@ -190,6 +190,13 @@ export interface MockServerConfig {
   inbox?: unknown[] | (() => unknown[])
   onPrompt?: (input: { sessionID: string; body: Schema.JsonObject }) => void
   onCompact?: (input: { sessionID: string; body: Schema.JsonObject }) => void
+  flags?: Record<string, boolean>
+  // Records POST /api/experimental/session/:id/generate/stream, which the Go chat uses.
+  onGenerateStream?: (input: {
+    sessionID: string
+    prompt: string
+    experimental?: { model?: Model.Ref }
+  }) => void
   // POST /api/session/:id/fork creates `<id>_fork` in the same directory. The hook may hold the request, or return an
   // answer to replace the response.
   onFork?: (input: { sessionID: string; body: Schema.JsonObject }) => void | MockAnswer | Promise<void | MockAnswer>
@@ -1042,9 +1049,11 @@ function mockHandlers(
           Effect.sync(() => ({ location: location(config), data: resolve(config.websearchProviders ?? []) })),
         // No scenario signs in to an OpenCode Console workspace, so none has usage limits.
         usageLimits: () => Effect.succeed({ location: location(config), data: null }),
-        // No scenario turns on a feature flag, so every flag is off.
         flagList: (ctx) =>
-          Effect.sync(() => ({ location: location(config, requestDirectory(config, ctx.request)), data: {} })),
+          Effect.sync(() => ({
+            location: location(config, requestDirectory(config, ctx.request)),
+            data: config.flags ?? {},
+          })),
         // No scenario runs background jobs (Code Mode scripts or subagent work), so none is running.
         jobList: () => Effect.succeed({ data: [] }),
         automationList: (ctx) =>
@@ -1507,6 +1516,21 @@ function mockHandlers(
                 cost: reply.cost ?? 0,
               },
             }
+          }),
+        sessionGenerateStream: (ctx) =>
+          Effect.promise(async () => {
+            const input = { sessionID: ctx.params.sessionID, ...ctx.payload }
+            config.onGenerateStream?.(input)
+            const reply = (await config.generate?.(input)) ?? { text: "Side-question answer" }
+            const tokens = reply.tokens ?? { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } }
+            const cost = reply.cost ?? 0
+
+            return [
+              { type: "text-delta", text: reply.text },
+              { type: "finish", text: reply.text, tokens, cost },
+            ]
+              .map((event) => `data: ${JSON.stringify(event)}\n\n`)
+              .join("")
           }),
         sessionInboxCancel: (ctx) =>
           Effect.sync(() =>

@@ -10,7 +10,7 @@ describe("Go chat request ownership", () => {
     expect(transitionChat(running, { type: "succeeded", id: "first" })).toEqual({ status: "idle" })
   })
 
-  test.each(["empty", "timeout", "error"] as const)(
+  test.each(["empty", "timeout", "incomplete", "error"] as const)(
     "a %s failure is retryable without accepting the old response",
     (reason) => {
       const running: ChatState = { status: "running", id: "first", turn: "question" }
