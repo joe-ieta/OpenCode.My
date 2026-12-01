@@ -349,9 +349,9 @@ export const defaultSettings: Settings = {
   },
 }
 
-/** Fresh desktop installs start in the Side bar; the web app keeps its Top tabs default. */
-export function defaultSettingsFor(platform: "web" | "desktop"): Settings {
-  if (platform !== "desktop") return defaultSettings
+/** Eligible desktop builds start in the Side bar when no valid layout has been saved. */
+export function defaultSettingsFor(platform: "web" | "desktop", experimentalSidebarDefault: boolean): Settings {
+  if (platform !== "desktop" || !experimentalSidebarDefault) return defaultSettings
 
   return {
     ...defaultSettings,
@@ -391,7 +391,7 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
     const [store, setStore, , ready] = persisted(
       { key: "settings.v3" },
       settingsPersistence,
-      defaultSettingsFor(platform.platform),
+      defaultSettingsFor(platform.platform, import.meta.env.OPENCODE_EXPERIMENTAL_DESKTOP_SIDEBAR_DEFAULT === true),
     )
 
     const prototypes = recentSessionsAvailable(platform.platform, import.meta.env.VITE_OPENCODE_CHANNEL)

@@ -24,17 +24,14 @@ const decode = Schema.decodeUnknownSync(schema)
 const encode = Schema.encodeSync(schema)
 
 describe("initial settings", () => {
-  const load = (platform: "web" | "desktop") =>
-    Schema.decodeUnknownSync(Persistence.withInitial(settingsPersistence, defaultSettingsFor(platform)))
+  const load = (platform: "web" | "desktop", experimentalSidebarDefault = true) =>
+    Schema.decodeUnknownSync(
+      Persistence.withInitial(settingsPersistence, defaultSettingsFor(platform, experimentalSidebarDefault)),
+    )
 
-  test("a fresh desktop install starts in the Side bar while the web app keeps Top tabs", () => {
-    expect(defaultSettings.appearance.tabLayout).toBe("horizontal")
-    expect(defaultSettingsFor("web").appearance.tabLayout).toBe("horizontal")
-    expect(defaultSettingsFor("desktop").appearance.tabLayout).toBe("sidebar")
-  })
-
-  test("desktop loads the Side bar default for an empty document", () => {
+  test("only a desktop with the experiment enabled starts in the Side bar", () => {
     expect(load("desktop")({}).appearance.tabLayout).toBe("sidebar")
+    expect(load("desktop", false)({}).appearance.tabLayout).toBe("horizontal")
     expect(load("web")({}).appearance.tabLayout).toBe("horizontal")
   })
 
@@ -42,6 +39,7 @@ describe("initial settings", () => {
     "desktop keeps an explicitly saved %s layout",
     (tabLayout) => {
       expect(load("desktop")({ appearance: { tabLayout } }).appearance.tabLayout).toBe(tabLayout)
+      expect(load("desktop", false)({ appearance: { tabLayout } }).appearance.tabLayout).toBe(tabLayout)
       expect(load("web")({ appearance: { tabLayout } }).appearance.tabLayout).toBe(tabLayout)
     },
   )
@@ -55,6 +53,7 @@ describe("initial settings", () => {
 
   test("desktop uses the Side bar when a stored layout is invalid", () => {
     expect(load("desktop")({ appearance: { tabLayout: "diagonal" } }).appearance.tabLayout).toBe("sidebar")
+    expect(load("desktop", false)({ appearance: { tabLayout: "diagonal" } }).appearance.tabLayout).toBe("horizontal")
     expect(load("web")({ appearance: { tabLayout: "diagonal" } }).appearance.tabLayout).toBe("horizontal")
   })
 })
