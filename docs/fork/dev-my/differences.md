@@ -16,7 +16,7 @@
 
 | 领域 | 官方 `dev@f0089856c0` | `dev-my` | 兼容与边界 |
 | --- | --- | --- | --- |
-| 界面模式 | Top tabs、Side tabs（`vertical`）、Inbox | 前三种保持官方行为，新增本地 Side bar（`sidebar`） | 不改变默认值，不把已有 `vertical` 自动迁移为 `sidebar` |
+| 界面模式 | Top tabs、Side tabs（`vertical`）、Inbox | 前三种保持官方行为，新增本地 Side bar（`sidebar`） | 启用实验开关的桌面端默认 Side bar；Web、正式桌面版和已有有效布局值保持原行为 |
 | 侧栏项目清单 | 展示当前客户端使用过的项目；Side tabs 只列已打开标签 | 仅 Side bar 展示服务器已知项目，增加置顶、整组收起、计数与 origin/upstream 提示 | 项目登记、路径和权限仍由官方 Project 模型决定 |
 | 最近会话 | Home 的最近会话列表；Side tabs 不承载历史列表 | Side bar 增加按项目分组的 Recent sessions、每项目 5 条预览、整组收起与本地隐藏 | 隐藏只影响当前窗口列表，不删除会话 |
 | 运行观察 | 打开标签/首页上的会话忙碌状态 | Side bar 增加独立 Running sessions，聚合模型执行、Shell、子智能体、图片和后台作业 | 新活动接口为 experimental；不改变模型执行所有权 |
@@ -39,7 +39,9 @@ Side tabs 继续只显示已打开标签，是“标签的竖排布局”。Side
 | 项目操作 | 无独立项目区 | 打开项目草稿、Pin/Unpin、整组收起、项目菜单、显示计数和远程提示 |
 | 历史会话 | 不承载 | 按 Project/worktree 分组，默认每项目 5 条，可展开 More/Show less |
 | 运行观察 | 只反映已打开标签自身状态 | 底部独立区域，跨可见服务器展示运行中的主会话、子会话和后台工作 |
-| 默认值 | 官方设置决定 | 必须手动选择；升级不改变已有偏好 |
+| 默认值 | 官方设置决定 | 本地、开发及候选桌面构建启用实验默认值；正式桌面版和 Web 默认 Top tabs |
+
+实验开关 `OPENCODE_EXPERIMENTAL_DESKTOP_SIDEBAR_DEFAULT` 在构建时生效，本地、开发及 fork 候选桌面包默认开启，fork 正式桌面包关闭。开启时，默认值只影响没有有效 `appearance.tabLayout` 的配置。`horizontal`、`vertical`、`inbox` 和 `sidebar` 都是有效值，保存后不会被默认值覆盖；旧配置缺少该字段或包含无法识别的值时按空配置处理。应用没有全局设置重置入口，用户可在 Settings → General → Interface mode 改选任意布局，选择写入 `settings.v3` 后即成为明确的用户偏好。
 
 ### 3.2 导航与项目清单
 

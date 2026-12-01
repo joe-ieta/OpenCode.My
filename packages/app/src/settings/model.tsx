@@ -349,6 +349,16 @@ export const defaultSettings: Settings = {
   },
 }
 
+/** Eligible desktop builds start in the Side bar when no valid layout has been saved. */
+export function defaultSettingsFor(platform: "web" | "desktop", experimentalSidebarDefault: boolean): Settings {
+  if (platform !== "desktop" || !experimentalSidebarDefault) return defaultSettings
+
+  return {
+    ...defaultSettings,
+    appearance: { ...defaultSettings.appearance, tabLayout: "sidebar" },
+  }
+}
+
 function withFallback<T>(read: () => T | undefined, fallback: T) {
   return createMemo(() => read() ?? fallback)
 }
@@ -377,9 +387,14 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
   name: "Settings",
   gate: false,
   init: () => {
-    const [store, setStore, , ready] = persisted({ key: "settings.v3" }, settingsPersistence, defaultSettings)
+    const platform = usePlatform()
+    const [store, setStore, , ready] = persisted(
+      { key: "settings.v3" },
+      settingsPersistence,
+      defaultSettingsFor(platform.platform, import.meta.env.OPENCODE_EXPERIMENTAL_DESKTOP_SIDEBAR_DEFAULT === true),
+    )
 
-    const prototypes = recentSessionsAvailable(usePlatform().platform, import.meta.env.VITE_OPENCODE_CHANNEL)
+    const prototypes = recentSessionsAvailable(platform.platform, import.meta.env.VITE_OPENCODE_CHANNEL)
 
     const questionComposer = questionComposerAvailable(import.meta.env.VITE_OPENCODE_CHANNEL)
 

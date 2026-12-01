@@ -70,6 +70,7 @@ console.log(`Desktop release version: ${version}`)
 process.env.OPENCODE_VERSION = version
 // dev-my is the source branch. Desktop discovery and V1 history use the official dev runtime profile.
 process.env.OPENCODE_CHANNEL = "dev"
+process.env.OPENCODE_EXPERIMENTAL_DESKTOP_SIDEBAR_DEFAULT = stable ? "0" : "1"
 process.env.OPENCODE_DESKTOP_APP_ID = "ai.opencode.desktop.dev-my"
 process.env.OPENCODE_DESKTOP_PRODUCT_NAME = "OpenCode My"
 process.env.OPENCODE_DESKTOP_UPDATE_URL = `https://github.com/joe-ieta/OpenCode.My/releases/download/${tag}/`

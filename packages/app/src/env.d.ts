@@ -5,6 +5,7 @@ interface ImportMetaEnv {
   readonly VITE_OPENCODE_SERVER_HOST: string
   readonly VITE_OPENCODE_SERVER_PORT: string
   readonly VITE_OPENCODE_CHANNEL?: "local" | "dev" | "beta" | "prod"
+  readonly OPENCODE_EXPERIMENTAL_DESKTOP_SIDEBAR_DEFAULT?: boolean
   /** When this build was produced, as an ISO timestamp. */
   readonly VITE_OPENCODE_BUILD_TIME?: string
   /** The release of the CLI whose server embeds this build. Absent in the hosted web app. */
