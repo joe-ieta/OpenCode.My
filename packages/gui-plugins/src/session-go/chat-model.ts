@@ -1,5 +1,6 @@
 import { batch, createMemo, createSignal, onCleanup } from "solid-js"
 import { usePlugin, type MountedSession } from "@opencode/plugin/gui"
+import type { SessionGenerateOutput } from "@opencode/client/promise"
 import { Model } from "@opencode/schema/model"
 import { Provider } from "@opencode/schema/provider"
 import { Money } from "@opencode/schema/money"
@@ -170,18 +171,56 @@ export function createGoChat(session: () => MountedSession) {
       }, STREAM_IDLE_TIMEOUT_MS)
     }
 
+    const finish = (reply: SessionGenerateOutput) => {
+      const answer = reply.text.trim()
+      if (!answer) {
+        setLive(undefined)
+        dispatch({ type: "failed", id, reason: "empty" })
+        return
+      }
+
+      batch(() => {
+        saved.update((draft) => {
+          const item = draft.turns.find((item) => item.id === turn.id)
+          if (!item) return
+          item.answer = answer
+          item.tokens = reply.tokens
+          item.cost = Money.USD.make(reply.cost)
+        })
+        setLive(undefined)
+        dispatch({ type: "succeeded", id })
+      })
+    }
+
+    const input = {
+      sessionID: target.id,
+      prompt: chatPrompt(saved.value?.turns ?? [], turn.question),
+      experimental: saved.value?.model ? { model: saved.value.model } : undefined,
+    }
+    const signal = AbortSignal.any([ctx.signal, controller.signal])
     requests.set(id, request)
     touch()
     void (async () => {
       try {
-        for await (const event of target.server.client.experimental.session.generate.stream(
-          {
-            sessionID: target.id,
-            prompt: chatPrompt(saved.value?.turns ?? [], turn.question),
-            experimental: saved.value?.model ? { model: saved.value.model } : undefined,
-          },
-          { signal: AbortSignal.any([ctx.signal, controller.signal]), onActivity: touch },
-        )) {
+        // Select the endpoint before generating, so fallback cannot submit the same question twice.
+        const flags = await target.server.client.experimental.flag
+          .get({ location: { directory: target.directory } }, { signal })
+          .catch(() => undefined)
+        if (!current()) return
+        signal.throwIfAborted()
+        if (flags?.data.session_go_streaming !== true) {
+          if (request.timer) clearTimeout(request.timer)
+          request.timer = undefined
+          const reply = await target.server.client.session.generate(input, { signal })
+          if (current()) finish(reply)
+          return
+        }
+
+        touch()
+        for await (const event of target.server.client.experimental.session.generate.stream(input, {
+          signal,
+          onActivity: touch,
+        })) {
           if (!current()) return
 
           switch (event.type) {
@@ -192,27 +231,7 @@ export function createGoChat(session: () => MountedSession) {
               break
             case "finish": {
               flush()
-              const answer = (event.text || streamingText(turn.id) || "").trim()
-
-              if (!answer) {
-                setLive(undefined)
-                dispatch({ type: "failed", id, reason: "empty" })
-
-                return
-              }
-
-              batch(() => {
-                saved.update((draft) => {
-                  const item = draft.turns.find((item) => item.id === turn.id)
-
-                  if (!item) return
-                  item.answer = answer
-                  item.tokens = event.tokens
-                  item.cost = Money.USD.make(event.cost)
-                })
-                setLive(undefined)
-                dispatch({ type: "succeeded", id })
-              })
+              finish({ ...event, text: event.text || streamingText(turn.id) || "" })
 
               return
             }
@@ -227,7 +246,7 @@ export function createGoChat(session: () => MountedSession) {
 
         if (!current()) return
         flush()
-        dispatch({ type: "failed", id, reason: "error", message: ctx.t("chat.incomplete") })
+        dispatch({ type: "failed", id, reason: "incomplete" })
       } catch (cause) {
         if (!current()) return
         flush()
