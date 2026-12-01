@@ -1212,7 +1212,9 @@ test("the Side bar hint reads the session's turns, context and cost", async ({ p
   const ended = 1700000100000
   await mockWorkspace(page, {
     name: "Hint stats",
-    sessions: [{ ...a, time: { created: ended - 3600000, updated: ended, idle: ended, busy: ended - 192000 } }],
+    sessions: [
+      { ...a, time: { created: ended - 3600000, updated: ended, idle: ended, busy: ended - 192000 } },
+    ],
     pageMessages: (sessionID) => ({
       items:
         sessionID === a.id
