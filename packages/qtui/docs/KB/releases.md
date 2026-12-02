@@ -45,3 +45,10 @@
 - 源码 `8054fd9075d46998f37d99ac7528a2fb01e21801`；上游 `5e000543a6b25da9e239bbfc39a74ababab58b50`；内核 2.4.1。仅本机保存提交及产物，无远端分支、标签或 Release 推送。
 - 完整检查 37/37、客户端生成、14 项稳定 API 契约和隔离 Windows 冒烟通过（info 200/版本一致、无凭据 401、SSE 连接事件、stderr 空）。
 - `oc_core-2.4.1-windows-x64.exe`：251791360 B，SHA256 `88f453106182d8af32b9d052efd26d35b888e368190682c258ed4ed1821aa7df`。主工作区 `artifacts/oc/` 提供稳定文件、版本文件、校验侧车和 `build.json`；原 3fda511575 构建保留在 `history/3fda511575/`。
+
+## 2026-12-02 Windows x64 本机重建
+
+- 内核 2.4.3。构建源码为 `7ea4303147b96b5c78c3b2bb6bd53c686fc356a4`，包含官方 `upstream/dev@a29a810267`，保留本地 Windows 重建历史。
+- `artifacts/oc/rebuild-20261202-2.4.3/oc_core-2.4.3-windows-x64.exe` 为 243609600 字节，SHA-256 为 `5ae0ced544cc68722733d0031fb296f26571a0701917a490bbdd7f05a3b8ed84`。同目录保存校验文件和 `build.json`。
+- 使用源码中的模型快照，SHA-256 为 `84218d33aacf0f589e872e5854b55f2b27b7a9da71bc7b1ff3bc64023f5f612f`。完整检查 38/38，headless 裁剪及 14 项稳定 API 契约通过。
+- 隔离环境冒烟通过，包含版本、信息接口 200、未认证访问 401、SSE `server.connected` 和空 stderr。构建物仅在本机归档。
