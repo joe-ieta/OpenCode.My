@@ -302,6 +302,8 @@ import type {
   ExperimentalMachineAddOutput,
   ExperimentalMachineRemoveInput,
   ExperimentalMachineRemoveOutput,
+  ExperimentalMachineUpdateInput,
+  ExperimentalMachineUpdateOutput,
   ExperimentalPushGetOutput,
   ExperimentalPushDeviceRegisterInput,
   ExperimentalPushDeviceRegisterOutput,
@@ -876,7 +878,7 @@ export function make(options: ClientOptions) {
             path: `/api/session/${encodeURIComponent(input.sessionID)}/shell`,
             body: { id: input["id"], command: input["command"] },
             successStatus: 204,
-            declaredStatuses: [400, 401, 404, 503],
+            declaredStatuses: [400, 401, 404, 409, 503],
             empty: true,
           },
           requestOptions,
@@ -1183,7 +1185,7 @@ export function make(options: ClientOptions) {
               path: `/api/experimental/session/${encodeURIComponent(input.sessionID)}/skill`,
               body: { id: input["id"], resume: input["resume"] },
               successStatus: 204,
-              declaredStatuses: [400, 401, 404, 502],
+              declaredStatuses: [400, 401, 404, 409, 502],
               empty: true,
             },
             requestOptions,
@@ -1993,6 +1995,18 @@ export function make(options: ClientOptions) {
             },
             requestOptions,
           ),
+        update: (input: ExperimentalMachineUpdateInput, requestOptions?: RequestOptions) =>
+          request<{ readonly data: ExperimentalMachineUpdateOutput }>(
+            {
+              method: "POST",
+              path: `/api/experimental/machine/${encodeURIComponent(input.name)}/update`,
+              body: { version: input["version"], mode: input["mode"] },
+              successStatus: 200,
+              declaredStatuses: [400, 401, 403, 404, 409, 503],
+              empty: false,
+            },
+            requestOptions,
+          ).then((value) => value.data),
       },
       push: {
         get: (requestOptions?: RequestOptions) =>
@@ -2232,12 +2246,12 @@ export function make(options: ClientOptions) {
           ),
       },
       config: {
-        update: (input: ExperimentalConfigUpdateInput, requestOptions?: RequestOptions) =>
+        update: (input?: ExperimentalConfigUpdateInput, requestOptions?: RequestOptions) =>
           request<ExperimentalConfigUpdateOutput>(
             {
               method: "PATCH",
               path: `/api/experimental/config`,
-              body: { shell: input["shell"] },
+              body: { shell: input?.["shell"], agents: input?.["agents"] },
               successStatus: 204,
               declaredStatuses: [400, 401, 404],
               empty: true,

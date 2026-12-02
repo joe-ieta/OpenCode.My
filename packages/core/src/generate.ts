@@ -4,7 +4,6 @@ import {
   ai,
   AI,
   AIError,
-  LLMClient,
   Media,
   Message,
   type VideoAspectRatio,
@@ -23,7 +22,7 @@ import { SessionID } from "@opencode/schema/session-id"
 import { absurd, Context, Effect, Layer, Schema, Stream } from "effect"
 import { RequestExecutor } from "@opencode/ai/route"
 import { makeLocationNode } from "@opencode/util/effect/app-node"
-import { llmClient, requestExecutor } from "./effect/app-node-platform.js"
+import { aiClient, requestExecutor } from "./effect/app-node-platform.js"
 import { Integration } from "./integration.js"
 import { ModelResolver } from "./model-resolver.js"
 import { Model } from "./model.js"
@@ -140,15 +139,13 @@ interface TextOptions {
 
 export class Service extends Context.Service<Service, Interface>()("@opencode/Generate") {}
 
-// The media client is built here, on the shared request executor, so only Generate depends on it.
 export const layer = Layer.effect(
   Service,
   Effect.gen(function* () {
-    const llm = yield* LLMClient.Service
+    const llm = yield* AI.Service
     const resolver = yield* ModelResolver.Service
     const models = yield* Model.Service
     const executor = yield* RequestExecutor.Service
-    const media = yield* AI.Service
 
     const runText = Effect.fn("Generate.text")(function* (input: TextInput, options?: TextOptions) {
       const resolved = yield* resolver
@@ -207,7 +204,7 @@ export const layer = Layer.effect(
           resolution: input.resolution,
         })
         .pipe(
-          Effect.provideService(AI.Service, media),
+          Effect.provideService(AI.Service, llm),
           ModelRetry.retryOneShot,
           Effect.mapError((error) => providerError(input.model, error)),
         )
@@ -248,7 +245,7 @@ export const layer = Layer.effect(
           questions: input.questions,
         })
         .pipe(
-          Effect.provideService(AI.Service, media),
+          Effect.provideService(AI.Service, llm),
           ModelRetry.retryOneShot,
           Effect.mapError((error) => providerError(input.model, error)),
         )
@@ -272,7 +269,7 @@ export const layer = Layer.effect(
         .pipe(Effect.mapError((error) => resolutionError(ref, "video", error)))
       if (!model) return yield* missing(ref, "video")
       return yield* run(model).pipe(
-        Effect.provideService(AI.Service, media),
+        Effect.provideService(AI.Service, llm),
         Effect.mapError((error) => providerError(ref, error)),
       )
     })
@@ -328,7 +325,7 @@ export const layer = Layer.effect(
       },
     })
   }),
-).pipe(Layer.provide(AI.layer))
+)
 
 // Provider metadata may hold undefined fields, which the JSON response schema rejects.
 function plainJson(value: Record<string, unknown>): Record<string, unknown> {
@@ -393,5 +390,5 @@ function providerError(ref: Model.Ref, error: AIError) {
 export const node = makeLocationNode({
   service: Service,
   layer,
-  deps: [ModelResolver.node, Model.node, llmClient, requestExecutor],
+  deps: [ModelResolver.node, Model.node, aiClient, requestExecutor],
 })

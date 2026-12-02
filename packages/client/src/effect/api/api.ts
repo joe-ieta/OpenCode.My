@@ -1072,6 +1072,7 @@ export type ExperimentalSessionLogOutput =
               readonly reasoning: number
               readonly cache: { readonly read: number; readonly write: number }
             }
+            readonly contextTokens?: number | undefined
             readonly snapshot?: Snapshot.ID | undefined
             readonly files?: ReadonlyArray<RelativePath> | undefined
           }
@@ -1107,6 +1108,7 @@ export type ExperimentalSessionLogOutput =
                   readonly cache: { readonly read: number; readonly write: number }
                 }
               | undefined
+            readonly contextTokens?: number | undefined
             readonly snapshot?: Snapshot.ID | undefined
             readonly files?: ReadonlyArray<RelativePath> | undefined
           }
@@ -2685,6 +2687,7 @@ export type ExperimentalMachineListOutput = ReadonlyArray<{
         readonly type: "online"
         readonly os: string
         readonly arch: string
+        readonly version?: string
         readonly connection?:
           | { readonly type: "websocket" }
           | { readonly type: "iroh"; readonly route?: { readonly path: "direct" | "relayed"; readonly rtt: number } }
@@ -2718,6 +2721,22 @@ export type ExperimentalMachineRemoveOutput = void
 export type ExperimentalMachineRemoveOperation<E = never> = (
   input: ExperimentalMachineRemoveInput,
 ) => Effect.Effect<ExperimentalMachineRemoveOutput, E>
+
+export type ExperimentalMachineUpdateInput = {
+  readonly name: string
+  readonly version?: string | undefined
+  readonly mode?: ("drain" | "force") | undefined
+}
+export type ExperimentalMachineUpdateOutput = {
+  readonly machine: string
+  readonly version: string
+  readonly state: "downloading" | "draining" | "restarting" | "up-to-date"
+  readonly runningProcesses?: number
+  readonly activeForwards?: number
+}
+export type ExperimentalMachineUpdateOperation<E = never> = (
+  input: ExperimentalMachineUpdateInput,
+) => Effect.Effect<ExperimentalMachineUpdateOutput, E>
 
 export type ExperimentalPushGetOutput = Push.Info
 export type ExperimentalPushGetOperation<E = never> = () => Effect.Effect<ExperimentalPushGetOutput, E>
@@ -2895,6 +2914,7 @@ export interface ExperimentalApi<E = never> {
     readonly list: ExperimentalMachineListOperation<E>
     readonly add: ExperimentalMachineAddOperation<E>
     readonly remove: ExperimentalMachineRemoveOperation<E>
+    readonly update: ExperimentalMachineUpdateOperation<E>
   }
   readonly push: {
     readonly get: ExperimentalPushGetOperation<E>
@@ -3193,10 +3213,13 @@ export interface ConfigApi<E = never> {
   readonly update: ExperimentalConfigUpdateOperation<E>
 }
 
-export type ExperimentalConfigUpdateInput = { readonly shell: string | null }
+export type ExperimentalConfigUpdateInput = {
+  readonly shell?: string | null | undefined
+  readonly agents?: { readonly title?: { readonly model?: string | null | undefined } | undefined } | undefined
+}
 export type ExperimentalConfigUpdateOutput = void
 export type ExperimentalConfigUpdateOperation<E = never> = (
-  input: ExperimentalConfigUpdateInput,
+  input?: ExperimentalConfigUpdateInput,
 ) => Effect.Effect<ExperimentalConfigUpdateOutput, E>
 
 export type ExperimentalConfigProvidersListInput = {

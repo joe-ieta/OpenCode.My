@@ -263,7 +263,7 @@ export const { use: useLanguage, provider: LanguageProvider } = createSimpleCont
   init: (props: { locale?: Locale; onNativeTranslations?: (bundle: DesktopNativeBundle) => void }) => {
     const preference = resolveLanguagePreference(readStoredLanguage(), detectLocale())
     const initial = props.locale ?? preference.locale
-    const [store, setStore, _, ready] = persisted(Persist.global("language"), languageSchema, {
+    const [store, setStore, _, ready] = persisted({ ...Persist.global("language"), sync: true }, languageSchema, {
       locale: initial,
       system: preference.system,
     })

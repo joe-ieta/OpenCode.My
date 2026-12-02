@@ -1,9 +1,9 @@
 import { expect } from "bun:test"
 import {
+  AI,
   AIError,
   AssistantMessage,
-  LLMClient,
-  LLMEvent,
+  StreamEvent,
   LanguageModel,
   Message,
   SystemPart,
@@ -14,12 +14,12 @@ import {
   type LLMRequest,
 } from "@opencode/ai/effect"
 import { OpenAIChat } from "@opencode/ai/protocols"
-import { TestLLM } from "@opencode/ai/testing"
+import { TestAI, TestLLM } from "@opencode/ai/testing"
 import type { StreamOptions } from "@opencode/ai/route"
 import { Agent } from "@opencode/core/agent"
 import { Database } from "@opencode/core/database/database"
 import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { llmClient } from "@opencode/core/effect/app-node-platform"
+import { aiClient } from "@opencode/core/effect/app-node-platform"
 import { LayerNode } from "@opencode/util/effect/layer-node"
 import { Bus } from "@opencode/core/bus"
 import { Event } from "@opencode/schema/event"
@@ -68,7 +68,7 @@ let instruction: string | Instructions.Unavailable = "Initial context"
 const sessionID = SessionSchema.ID.make("ses_generate_test")
 
 const model = LanguageModel.make({ id: "generate-model", provider: "test", route: OpenAIChat.route })
-const client = Layer.mock(LLMClient.Service)({
+const client = TestAI.layer({
   stream: () => Stream.die(new Error("unused")),
   generate: (request, requestOptions) =>
     Effect.sync(() => {
@@ -158,11 +158,11 @@ const it = testEffect(
       InstructionBuiltIns.node,
       SessionContext.node,
       PluginHooks.node,
-      llmClient,
+      aiClient,
     ]),
     [
       Bus.node.replace(Bus.configured({ persist: true })),
-      llmClient.replace(client),
+      aiClient.replace(client),
       SessionRunnerModel.node.replace(models),
       InstructionBuiltIns.node.replace(builtins),
       InstructionDiscovery.node.replace(discovery),
@@ -448,14 +448,14 @@ it.effect("regenerates a failed partial answer without mutating Session history"
         new AIError({
           reason: new TransportError({ message: "Disconnected", transport: "http", operation: "read" }),
         }),
-        LLMEvent.textStart({ id: "failed" }),
-        LLMEvent.textDelta({ id: "failed", text: "Discard this" }),
+        StreamEvent.textStart({ id: "failed" }),
+        StreamEvent.textDelta({ id: "failed", text: "Discard this" }),
       ),
       TestLLM.text("Fresh answer", "success"),
     )
     const result = yield* SessionGenerate.generate({ session, prompt: "Summarize privately" }).pipe(
       Effect.provideService(Instance.Service, instances),
-      Effect.provideService(LLMClient.Service, llm),
+      Effect.provideService(AI.Service, TestAI.make(llm)),
       Effect.forkChild({ startImmediately: true }),
     )
     yield* llm.wait(1)
@@ -535,7 +535,7 @@ it.effect("retries a stream that fails before text and emits one finish", () =>
         new AIError({
           reason: new TransportError({ message: "Disconnected", transport: "http", operation: "read" }),
         }),
-        LLMEvent.textStart({ id: "failed" }),
+        StreamEvent.textStart({ id: "failed" }),
       ),
       TestLLM.text("Fresh answer", "success"),
     )
@@ -569,8 +569,8 @@ it.effect("keeps partial text and stops retrying once a stream emitted text", ()
         new AIError({
           reason: new TransportError({ message: "Disconnected", transport: "http", operation: "read" }),
         }),
-        LLMEvent.textStart({ id: "partial" }),
-        LLMEvent.textDelta({ id: "partial", text: "Partial answer" }),
+        StreamEvent.textStart({ id: "partial" }),
+        StreamEvent.textDelta({ id: "partial", text: "Partial answer" }),
       ),
     )
 
@@ -595,7 +595,7 @@ it.effect("classifies a timeout and a stream that ends without a finish", () =>
     const llm = yield* TestLLM.Test
     yield* llm.push(
       TestLLM.failAfter(new AIError({ reason: new TimeoutError({ message: "Timed out" }) })),
-      [LLMEvent.stepStart({ index: 0 }), LLMEvent.textDelta({ id: "open", text: "Open answer" })],
+      [StreamEvent.stepStart({ index: 0 }), StreamEvent.textDelta({ id: "open", text: "Open answer" })],
     )
 
     const timeout = Array.from(

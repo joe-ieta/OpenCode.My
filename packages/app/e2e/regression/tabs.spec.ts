@@ -2179,6 +2179,7 @@ for (const [tabLayout, direction, label] of [
     await tabB.click({ button: "right" })
     await expect(menu.getByRole("menuitem")).toHaveText([
       "Rename",
+      "Regenerate title",
       "Copy",
       "Export…",
       "Close tab",
@@ -2632,6 +2633,7 @@ test("an unread tab whose run failed shows the failed dot, as the inbox does", a
   await tab(c.id).locator("[data-titlebar-tab-link]").click({ button: "right" })
   await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText([
     "Rename",
+    "Regenerate title",
     "Mark as unread",
     "Copy",
     "Export…",
@@ -4448,6 +4450,7 @@ test("the inbox lists archived sessions in a collapsed section and pins sessions
   await rows.filter({ hasText: "Older inbox session" }).click({ button: "right" })
   await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText([
     "Rename",
+    "Regenerate title",
     "Pin",
     "Mark as read",
     "Copy",

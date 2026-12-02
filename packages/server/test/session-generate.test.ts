@@ -1,8 +1,8 @@
 import { expect } from "bun:test"
-import { LanguageModel, LLMClient } from "../../ai/src/effect"
+import { LanguageModel } from "../../ai/src/effect"
 import { OpenAIChat } from "../../ai/src/protocols"
-import { TestLLM } from "../../ai/src/testing"
-import { llmClient } from "@opencode/core/effect/app-node-platform"
+import { TestAI, TestLLM } from "../../ai/src/testing"
+import { aiClient } from "@opencode/core/effect/app-node-platform"
 import { Session } from "@opencode/core/session"
 import { SessionRunnerModel } from "@opencode/core/session/runner/model"
 import { Location } from "@opencode/schema/location"
@@ -30,7 +30,7 @@ it.live("overrides the generation model through HTTP without changing the Sessio
       { database: { path: ":memory:" }, fs: { filewatcher: false }, models: { fetch: false } },
       {
         overrides: [
-          llmClient.replace(Layer.succeed(LLMClient.Service, llm)),
+          aiClient.replace(TestAI.layer(llm)),
           SessionRunnerModel.node.replace(
             Layer.succeed(SessionRunnerModel.Service, {
               select: (session) => Effect.fail(new SessionRunnerModel.ModelNotSelectedError({ sessionID: session.id })),
@@ -88,7 +88,7 @@ it.live("streams generation over SSE without changing the Session model or messa
       { database: { path: ":memory:" }, fs: { filewatcher: false }, models: { fetch: false } },
       {
         overrides: [
-          llmClient.replace(Layer.succeed(LLMClient.Service, llm)),
+          aiClient.replace(TestAI.layer(llm)),
           SessionRunnerModel.node.replace(
             Layer.succeed(SessionRunnerModel.Service, {
               select: (session) => Effect.fail(new SessionRunnerModel.ModelNotSelectedError({ sessionID: session.id })),

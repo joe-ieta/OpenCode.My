@@ -10,7 +10,7 @@ import { MenuScroll } from "@opencode/ui/menu-scroll"
 import { TextInput } from "@opencode/ui/text-input"
 import { Tooltip } from "@opencode/ui/tooltip"
 import { useLanguage } from "@/runtime/i18n/language"
-import { ServerConnection } from "@/runtime/server/registry"
+import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { useGlobal, useServerCtx } from "@/runtime/server/runtime"
 import { SessionTabAvatarView } from "@/shell/layout/session-tab-avatar"
 import { compareSessionTime } from "@/shell/layout/helpers"
@@ -34,6 +34,7 @@ export function RecentlyClosedTabsMenu(props: {
   const language = useLanguage()
   const tabs = useTabs()
   const global = useGlobal()
+  const registry = useServers()
   const [state, setState] = createStore({ query: "", open: false })
   let search: HTMLInputElement | undefined
 
@@ -41,6 +42,7 @@ export function RecentlyClosedTabsMenu(props: {
     const query = state.query.trim().toLocaleLowerCase()
 
     return listClosedTabs(tabs.closed, tabs.store)
+      .filter((entry) => !registry.isHidden(entry.tab.server))
       .filter((entry) => entry.info?.prompted === true)
       .filter((entry) => {
         if (!query) return true
@@ -53,7 +55,7 @@ export function RecentlyClosedTabsMenu(props: {
       .slice(0, 10)
   })
 
-  const servers = createMemo(() => global.servers.list())
+  const servers = createMemo(() => registry.visible)
 
   const sessions = useQueries(() => ({
     queries: servers().map((conn) => {
