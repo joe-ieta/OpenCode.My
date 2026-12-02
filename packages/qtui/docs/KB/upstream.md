@@ -150,3 +150,11 @@ bun run qtoc:sync
 - `qtoc_core-1.19.6-windows-x64.exe`（164845056 B），SHA256：`348c9258b96d7335c874ba30e22540ecbb19c4b1c179187b7320e63ba1d7d43a`；稳定文件 `qtoc_core.exe`、两份校验侧车及 `build.json` 已同步到主工作区 `artifacts/qtoc/`。
 - 验证：typecheck: 18/18；lint: PASS；smoke: version / health 200 / unauthenticated 401 / question in 14 tool IDs / SSE server.connected / empty stderr。全部使用隔离目录、临时数据库、随机凭据及独立端口。
 - 按用户选择仅本机发布，未推送分支或标签、未创建远端 Release，未更改 Latest。
+
+## 2026-12-02 Windows x64 本机重建
+
+- 内核 1.19.6。构建源提交 `199b2dfdd360b43b9a893c92122721a604215a2c`，包含官方 `v1@c618499abc63a8f3006ab640c698e45b1e77ccf8`。
+- 归档 `artifacts/qtoc/rebuild-20261202/qtoc_core-1.19.6-windows-x64.exe` 为 170,576,896 字节，SHA-256 为 `c3bf8c4af5543e3166eecaaf0bb5734c1509d4d1070d91cf3eb797459db5afcc`。同目录保存校验文件和 `build.json`。
+- 复用 `2.4.1-my-0.1.29` 的已归档模型快照，SHA-256 为 `1a4503d6338ffdebd892596dce111ee1b7d1f6221a4ad99c5af65d215be37777`。
+- 构建时类型检查 18/18，lint 0 错误、2994 警告。Windows 冒烟验证版本、健康接口 200、未认证访问 401、工具列表含 `question`、SSE `server.connected`、stderr 为空。
+- 本轮为本地重建，沿用已有发布标签 `qt-headless-v1.19.6` 和 `qt-headless-v1.19.6.1` 的历史记录。
