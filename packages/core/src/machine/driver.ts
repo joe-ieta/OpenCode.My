@@ -1,12 +1,17 @@
+import { Refusal, type Transport } from "@opencode/schema/machine"
 import { CrossSpawnSpawner } from "@opencode/util/cross-spawn-spawner"
 import { posix, win32 } from "node:path"
 import { Cause, Deferred, Effect, PlatformError, Queue, Redacted, Schema, Sink, Stream } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { Environment } from "../environment/index.js"
 import { Failed, NotFound, WrongKind, type DirEntry, type FileInfo } from "../environment/files.js"
+import { Frames } from "./frames.js"
 import {
   ProcessID,
   Signal,
+  UpdateState,
+  Version,
+  WORKER_VERSION,
   type FileCall,
   type FromWorker,
   type Hello,
@@ -14,16 +19,47 @@ import {
   type PeerCall,
   type PeerLink,
   type ToWorker,
+  type UpdateMode,
 } from "./wire.js"
 
 /** How long a start whose connection was lost waits for the worker to come back before it is reported unknown. */
 const START_GRACE = "15 seconds"
+/** How long an update waits for the worker's first answer. */
+const UPDATE_DEADLINE = "30 seconds"
 /** The worker refuses a stdin write larger than 64 KiB. */
 const MAX_STDIN_CHUNK_SIZE = 64 * 1024
+const utf8 = new TextEncoder()
 
-export class NotSent extends Schema.TaggedError<NotSent>()("Machine.NotSent", { machine: Environment.ID }) {
+export { Refusal }
+
+export const describeRefusal = (refusal: Refusal) => {
+  switch (refusal.type) {
+    case "protocol-mismatch":
+      return `worker speaks protocol ${refusal.worker}, this server needs ${refusal.server}; ${
+        refusal.worker < refusal.server ? "update opencode-worker on that machine" : "update OpenCode on this server"
+      }`
+    case "protocol-error":
+      return "worker sent a first message this server can't read; update opencode-worker on that machine"
+  }
+}
+
+/** Why a machine has no connection to send on. */
+export const Offline = Schema.Union([
+  Schema.TaggedStruct("Disconnected", {}),
+  /** The worker's last connection was refused, and it has not connected since. */
+  Schema.TaggedStruct("Refused", { reason: Refusal }),
+])
+export type Offline = typeof Offline.Type
+
+const disconnected: Offline = { _tag: "Disconnected" }
+
+export class NotSent extends Schema.TaggedError<NotSent>()("Machine.NotSent", {
+  machine: Environment.ID,
+  offline: Offline,
+}) {
   override get message() {
-    return `${this.machine} is offline, command not sent`
+    const message = `${this.machine} is offline, command not sent`
+    return this.offline._tag === "Refused" ? `${message}: ${describeRefusal(this.offline.reason)}` : message
   }
 }
 
@@ -33,15 +69,30 @@ export class Unknown extends Schema.TaggedError<Unknown>()("Machine.Unknown", { 
   }
 }
 
-/** The worker no longer has a process: it restarted, or it forgot the process. */
+/** Why the worker can no longer give a process back. */
+export const LostReason = Schema.Union([
+  /** A new worker instance answered: every process the old one held is gone. */
+  Schema.TaggedStruct("Restarted", {}),
+  /** The same worker reconnected without listing the process. */
+  Schema.TaggedStruct("Missing", {}),
+  /** The worker refused to resume the process's output, for the reason it gave. */
+  Schema.TaggedStruct("Refused", { detail: Schema.String }),
+])
+export type LostReason = typeof LostReason.Type
+
 export class ProcessLost extends Schema.TaggedError<ProcessLost>()("Machine.ProcessLost", {
   machine: Environment.ID,
-  restarted: Schema.Boolean,
+  reason: LostReason,
 }) {
   override get message() {
-    return this.restarted
-      ? `${this.machine}'s worker restarted, the process was lost`
-      : `${this.machine}'s worker no longer has the process`
+    switch (this.reason._tag) {
+      case "Restarted":
+        return `${this.machine}'s worker restarted, the process was lost`
+      case "Missing":
+        return `${this.machine}'s worker no longer has the process`
+      case "Refused":
+        return `${this.machine}'s worker refused to resume the process: ${this.reason.detail}`
+    }
   }
 }
 
@@ -55,6 +106,51 @@ export class PeerFailed extends Schema.TaggedError<PeerFailed>()("Machine.PeerFa
   }
 }
 
+/** A worker version that is not `major.minor.patch`. */
+export class InvalidVersion extends Schema.TaggedError<InvalidVersion>()("Machine.InvalidVersion", {
+  version: Schema.String,
+}) {
+  override get message() {
+    return `${JSON.stringify(this.version)} is not a worker version. Use major.minor.patch, such as ${WORKER_VERSION}.`
+  }
+}
+
+/** A worker refused an update, for the `reason` it gave. */
+export class UpdateFailed extends Schema.TaggedError<UpdateFailed>()("Machine.UpdateFailed", {
+  machine: Environment.ID,
+  reason: Schema.String,
+  detail: Schema.optionalKey(Schema.String),
+}) {
+  override get message() {
+    return `${this.machine}'s worker did not update: ${this.detail ?? this.reason}`
+  }
+}
+
+/** A worker gave no answer to an update in time. */
+export class UpdateTimeout extends Schema.TaggedError<UpdateTimeout>()("Machine.UpdateTimeout", {
+  machine: Environment.ID,
+}) {
+  override get message() {
+    return `${this.machine}'s worker did not answer the update within ${UPDATE_DEADLINE}.`
+  }
+}
+
+/** What a worker answered an update with: where the update is, and the work in progress it waits for. */
+export const UpdateResult = Schema.Struct({
+  version: Version,
+  state: UpdateState,
+  runningProcesses: Schema.optionalKey(Schema.Int),
+  activeForwards: Schema.optionalKey(Schema.Int),
+})
+export type UpdateResult = typeof UpdateResult.Type
+
+export interface UpdateOptions {
+  /** The version to run; when absent, updates to `WORKER_VERSION` unless the worker already runs it or newer. */
+  readonly version?: string
+  /** `drain` when absent. */
+  readonly mode?: UpdateMode
+}
+
 /** The path rules and shell of the machine that sent `hello`: Node names Windows `win32`. None is a POSIX `sh`. */
 export const rules = (hello: Partial<Pick<Hello, "os" | "shell">>) => ({
   path: hello.os === "win32" ? win32 : posix,
@@ -64,16 +160,12 @@ export const rules = (hello: Partial<Pick<Hello, "os" | "shell">>) => ({
 /** A peer request as the home asks for it, before it is given a `req`. */
 export type PeerRequest<M = PeerCall> = M extends unknown ? Omit<M, "req"> : never
 
-export const ConnectionInfo = Schema.Struct({
-  kind: Schema.Literals(["websocket", "iroh"]),
-  path: Schema.optionalKey(Schema.Literals(["direct", "relayed"])),
-  /** Round-trip time in milliseconds. */
-  rtt: Schema.optionalKey(Schema.Number),
-})
+/** A machine's connection now: connected with its hello, or offline and why. */
+export type Status = Offline | { readonly _tag: "Connected"; readonly hello: Hello; readonly connection?: Transport }
 
 /** One connection from the worker, as the endpoint that accepted it hands it over. */
 export interface Connection {
-  readonly describe?: () => typeof ConnectionInfo.Type
+  readonly describe?: () => Transport
   readonly hello: Hello
   /** Queues the message and returns. A message queued on a connection that is lost is dropped. */
   readonly send: (message: ToWorker) => void
@@ -81,7 +173,7 @@ export interface Connection {
   readonly messages: Stream.Stream<Exclude<FromWorker, Hello>>
   /**
    * Told once when the connection is served, then on every change while it is current, whether the machine has work in
-   * flight on it: a process, a file call, stdin write or peer request not yet answered, or a peer link up. Work in
+   * flight on it: a process, a file call, stdin write, peer request or update not yet answered, or a peer link up. Work in
    * flight lives in this home's memory alone, so an endpoint that can lose that memory with the connection still open
    * (a hibernating Durable Object) must not resume the connection without it.
    */
@@ -104,17 +196,31 @@ export interface Interface {
    * waits on an instance that will not be used again.
    */
   readonly close: (error: Error) => void
+  /** Records why a connection was refused, for `NotSent` to say until the next connection is served. */
+  readonly refuse: (reason: Refusal) => void
+  /** The hello of the connection being served, or `NotSent` saying why there is none. */
+  readonly connected: Effect.Effect<Hello, NotSent>
   /** The hello of the connection being served, if there is one. */
   readonly hello: () => Hello | undefined
-  readonly describe: () => typeof ConnectionInfo.Type | undefined
+  readonly status: () => Status
   /** Sends one peer request on the current connection and waits for its answer. */
   readonly peer: (request: PeerRequest) => Effect.Effect<void, PeerFailed | NotSent | Unknown>
   /** The peer links that are up, as the current connection's hello and messages since report them. */
   readonly links: () => ReadonlySet<PeerLink>
+  /**
+   * Asks the worker on the current connection to update itself, and waits for its first answer. When `options.version`
+   * is absent and the worker already reports `WORKER_VERSION` or newer, returns `up-to-date` at once without sending
+   * an update. Progress after the first answer (draining, restarting) is only logged: a worker that restarts on the
+   * new version connects again with a new hello.
+   */
+  readonly update: (
+    options?: UpdateOptions,
+  ) => Effect.Effect<UpdateResult, InvalidVersion | UpdateFailed | UpdateTimeout | NotSent | Unknown>
 }
 
 type Reply = Extract<FromWorker, { type: "fs" }>
 type PeerReply = Extract<FromWorker, { type: "peer" }>
+type UpdateReply = Extract<FromWorker, { type: "update" }>
 
 interface Link {
   readonly describe: Connection["describe"]
@@ -127,6 +233,8 @@ interface Link {
   readonly inputs: Map<number, { id: ProcessID; reply: Deferred.Deferred<void, Error> }>
   /** Peer requests sent on this connection and not yet answered. */
   readonly peers: Map<number, Deferred.Deferred<PeerReply, Unknown>>
+  /** Updates sent on this connection and not yet answered. */
+  readonly updates: Map<number, Deferred.Deferred<UpdateReply, Unknown>>
   readonly links: Set<PeerLink>
   /** What `busy` was last told, so it hears only of changes. */
   told?: boolean
@@ -157,15 +265,17 @@ export const make = (id: Environment.ID): Interface => {
   // variables and the `Unsafe` calls.
   // Every collection `busy` counts reports its changes, so no change is missed wherever it is made.
   const processes = new Watched<ProcessID, Process>(() => report())
-  let link: Link | undefined
+  let state: Offline | { readonly _tag: "Connected"; readonly link: Link } = disconnected
+  const link = () => (state._tag === "Connected" ? state.link : undefined)
   const report = () => {
-    const current = link
+    const current = link()
     if (!current?.busy) return
     const busy =
       processes.size > 0 ||
       current.calls.size > 0 ||
       current.inputs.size > 0 ||
       current.peers.size > 0 ||
+      current.updates.size > 0 ||
       current.links.size > 0
     if (current.told === busy) return
     current.told = busy
@@ -177,7 +287,15 @@ export const make = (id: Environment.ID): Interface => {
   /** The newest hello, which says what kind of machine this is, kept while it is offline. */
   let reported: Hello | undefined
   let req = 0
-  const online = Effect.suspend(() => (link ? Effect.succeed(link) : Deferred.await(next)))
+  const notSent = () => new NotSent({ machine: id, offline: state._tag === "Connected" ? disconnected : state })
+  const online = Effect.suspend(() => {
+    const current = link()
+    return current ? Effect.succeed(current) : Deferred.await(next)
+  })
+  const connected = Effect.suspend(() => {
+    const current = link()
+    return current ? Effect.succeed(current.hello) : Effect.fail(notSent())
+  })
   const platform = (method: string) => (cause: Error) =>
     PlatformError.systemError({ _tag: "Unknown", module: "Machine", method, description: cause.message, cause })
   const unsupported = (what: string) =>
@@ -185,12 +303,13 @@ export const make = (id: Environment.ID): Interface => {
 
   // Idempotent, so a replaced connection ending later changes nothing.
   const lose = (current: Link) => {
-    if (link === current) link = undefined
+    if (link() === current) state = disconnected
     Deferred.doneUnsafe(current.lost, Effect.void)
     current.calls.forEach((call) => Deferred.doneUnsafe(call, Effect.fail(new Unknown({ machine: id }))))
     current.inputs.forEach((input) => Deferred.doneUnsafe(input.reply, Effect.fail(new Unknown({ machine: id }))))
     current.inputs.clear()
     current.peers.forEach((reply) => Deferred.doneUnsafe(reply, Effect.fail(new Unknown({ machine: id }))))
+    current.updates.forEach((reply) => Deferred.doneUnsafe(reply, Effect.fail(new Unknown({ machine: id }))))
     current.links.clear()
   }
 
@@ -206,13 +325,15 @@ export const make = (id: Environment.ID): Interface => {
 
   // Ends the machine for good: once its instance is dropped, nothing else can settle what it still tracks.
   const close = (error: Error) => {
-    if (link) lose(link)
+    const current = link()
+    if (current) lose(current)
     for (const [processID, process] of processes) gone(processID, process, error)
   }
 
   const connect = (connection: Connection) =>
     Effect.suspend(() => {
-      if (link) lose(link)
+      const previous = link()
+      if (previous) lose(previous)
       const current: Link = {
         describe: connection.describe,
         busy: connection.busy,
@@ -222,6 +343,7 @@ export const make = (id: Environment.ID): Interface => {
         calls: new Watched(report),
         inputs: new Watched(report),
         peers: new Watched(report),
+        updates: new Watched(report),
         links: new WatchedSet(report, connection.hello.links),
       }
       const restarted = connection.hello.instance !== instance
@@ -249,25 +371,47 @@ export const make = (id: Environment.ID): Interface => {
           processID,
           process,
           Deferred.isDoneUnsafe(process.started)
-            ? new ProcessLost({ machine: id, restarted })
+            ? new ProcessLost({ machine: id, reason: { _tag: restarted ? "Restarted" : "Missing" } })
             : restarted
               ? new Unknown({ machine: id })
-              : new NotSent({ machine: id }),
+              : new NotSent({ machine: id, offline: disconnected }),
         )
       }
-      link = current
+      state = { _tag: "Connected", link: current }
       report()
       Deferred.doneUnsafe(next, Effect.succeed(current))
       next = Deferred.makeUnsafe()
       return connection.messages.pipe(
         Stream.interruptWhen(Deferred.await(current.lost)),
-        Stream.runForEach((message) => Effect.sync(() => receive(current, message))),
+        Stream.runForEach((message) =>
+          message.type === "update" ? updated(current, message) : Effect.sync(() => receive(current, message)),
+        ),
         Effect.ensuring(Effect.sync(() => lose(current))),
       )
     })
 
-  const receive = (current: Link, message: Exclude<FromWorker, Hello>) => {
-    if (link !== current) return
+  // The first answer to an update settles its request; what follows with the same `req`, or with none, is progress.
+  const updated = (current: Link, message: UpdateReply) =>
+    Effect.suspend(() => {
+      if (link() !== current) return Effect.void
+      if (message.req !== undefined) {
+        const reply = current.updates.get(message.req)
+        // Removed here, not when the waiter resumes, so a frame read before then with the same `req` counts as progress.
+        if (reply) {
+          current.updates.delete(message.req)
+          Deferred.doneUnsafe(reply, Effect.succeed(message))
+          return Effect.void
+        }
+      }
+      if (!message.ok)
+        return Effect.logWarning(
+          `${id}'s worker update failed: ${message.message ?? message.reason ?? "no reason given"}`,
+        )
+      return Effect.logInfo(`${id}'s worker update is ${message.state ?? "under way"}`)
+    })
+
+  const receive = (current: Link, message: Exclude<FromWorker, Hello | UpdateReply>) => {
+    if (link() !== current) return
     if (message.type === "stdin") {
       const input = current.inputs.get(message.req)
       if (input?.id !== message.id) return
@@ -296,10 +440,15 @@ export const make = (id: Environment.ID): Interface => {
         Deferred.doneUnsafe(process.started, Effect.succeed(message.pid))
         return
       case "failed":
-        // A refused start never ran, and a refused attach means the worker no longer has the process. A refused kill
+        // A refused start never ran, and a refused attach leaves no way to resume the process. A refused kill
         // changes nothing: the exit still arrives through the attach, or the attach is refused too.
         if (message.request === "start") gone(message.id, process, new Error(message.message))
-        if (message.request === "attach") gone(message.id, process, new ProcessLost({ machine: id, restarted: false }))
+        if (message.request === "attach")
+          gone(
+            message.id,
+            process,
+            new ProcessLost({ machine: id, reason: { _tag: "Refused", detail: message.message } }),
+          )
         return
       case "output": {
         // A chunk past what was delivered follows a lost one; the exit's byte count attaches again from the gap.
@@ -395,14 +544,20 @@ export const make = (id: Environment.ID): Interface => {
       // is away: a process still there is forgotten, and stopped when the machine's next hello lists it.
       const live = yield* Effect.acquireRelease(
         Effect.suspend(() => {
-          if (!link) return Effect.fail(platform("spawn")(new NotSent({ machine: id })))
+          const current = link()
+          if (!current) return Effect.fail(platform("spawn")(notSent()))
           processes.set(processID, process)
-          link.send(start)
-          return Effect.succeed(link)
+          current.send(start)
+          return Effect.succeed(current)
         }),
         () =>
           stop({ forceKillAfter: options.forceKillAfter ?? CrossSpawnSpawner.RELEASE_FORCE_KILL_AFTER }).pipe(
-            Effect.raceFirst(Effect.suspend(() => (link ? Deferred.await(link.lost) : Effect.void))),
+            Effect.raceFirst(
+              Effect.suspend(() => {
+                const current = link()
+                return current ? Deferred.await(current.lost) : Effect.void
+              }),
+            ),
             Effect.ignore,
             Effect.ensuring(Effect.sync(() => processes.delete(processID))),
           ),
@@ -420,8 +575,8 @@ export const make = (id: Environment.ID): Interface => {
 
       const write = (data: Uint8Array | null) =>
         Effect.suspend(() => {
-          const current = link
-          if (!current) return Effect.fail(new NotSent({ machine: id }))
+          const current = link()
+          if (!current) return Effect.fail(notSent())
           if ([...current.inputs.values()].some((input) => input.id === processID))
             return Effect.fail(new Error("stdin write already pending"))
           const reply = Deferred.makeUnsafe<void, Error>()
@@ -508,12 +663,43 @@ export const make = (id: Environment.ID): Interface => {
     }),
   )
 
+  // Exact UTF-8 JSON byte length of an outbound `fs` request without base64-encoding `bytes` on the heap.
+  const fsBytes = (callID: number, request: Call) => {
+    if (request.call === "write" || request.call === "append") {
+      const base64 = Math.ceil(request.bytes.byteLength / 3) * 4
+      const envelope = utf8.encode(
+        JSON.stringify({ type: "fs", req: callID, call: request.call, path: request.path, bytes: "" }),
+      ).byteLength
+      return envelope + base64
+    }
+    return utf8.encode(JSON.stringify({ type: "fs", req: callID, ...request })).byteLength
+  }
+
   // The worker keeps the `Files` contract: each call is answered with its own result and only the refusals it allows.
   const call = <A, E extends NotFound | WrongKind = never>(path: string, request: Call) =>
     Effect.suspend(() => {
-      const current = link
-      if (!current) return Effect.fail(new Failed({ path, cause: new NotSent({ machine: id }) }))
-      const callID = ++req
+      const current = link()
+      if (!current) return Effect.fail(new Failed({ path, cause: notSent() }))
+      if (
+        request.call === "read" &&
+        request.range !== undefined &&
+        (!Number.isSafeInteger(request.range.offset) ||
+          request.range.offset < 0 ||
+          !Number.isSafeInteger(request.range.length) ||
+          request.range.length < 0)
+      ) {
+        return Effect.fail(new Failed({ path, cause: new Error("Invalid read range") }))
+      }
+      const callID = req + 1
+      if (fsBytes(callID, request) > Frames.MAX_MESSAGE) {
+        return Effect.fail(
+          new Failed({
+            path,
+            cause: new Error(`File ${request.call} exceeds maximum message size (${Frames.MAX_MESSAGE} bytes)`),
+          }),
+        )
+      }
+      req = callID
       const reply = Deferred.makeUnsafe<Reply, Unknown>()
       current.calls.set(callID, reply)
       current.send({ type: "fs", req: callID, ...request })
@@ -525,7 +711,7 @@ export const make = (id: Environment.ID): Interface => {
       Effect.flatMap((reply): Effect.Effect<A, E | Failed> => {
         if (reply.ok) return Effect.succeed(reply.result as A)
         if (reply.error.kind === "not_found") return Effect.fail(new NotFound({ path }) as E)
-        if (reply.error.kind === "wrong_kind" && reply.error.actual)
+        if (reply.error.kind === "wrong_kind")
           return Effect.fail(new WrongKind({ path, actual: reply.error.actual }) as E)
         return Effect.fail(new Failed({ path, cause: new Error(reply.error.message) }))
       }),
@@ -533,8 +719,8 @@ export const make = (id: Environment.ID): Interface => {
 
   const peer = (request: PeerRequest) =>
     Effect.suspend((): Effect.Effect<void, PeerFailed | NotSent | Unknown> => {
-      const current = link
-      if (!current) return Effect.fail(new NotSent({ machine: id }))
+      const current = link()
+      if (!current) return Effect.fail(notSent())
       const peerID = ++req
       const reply = Deferred.makeUnsafe<PeerReply, Unknown>()
       current.peers.set(peerID, reply)
@@ -542,7 +728,7 @@ export const make = (id: Environment.ID): Interface => {
       return Deferred.await(reply).pipe(
         Effect.flatMap((answer) => {
           if (!answer.ok) return Effect.fail(new PeerFailed({ machine: id, reason: answer.message }))
-          if (link !== current) return Effect.void
+          if (link() !== current) return Effect.void
           if (request.type === "peer-accept" || request.type === "peer-connect") current.links.add(request.link)
           if (request.type === "peer-close") current.links.delete(request.link)
           return Effect.void
@@ -551,13 +737,66 @@ export const make = (id: Environment.ID): Interface => {
       )
     })
 
+  const update = (options: UpdateOptions = {}) =>
+    Effect.suspend(
+      (): Effect.Effect<UpdateResult, InvalidVersion | UpdateFailed | UpdateTimeout | NotSent | Unknown> => {
+        const version = options.version ?? WORKER_VERSION
+        if (!Schema.is(Version)(version)) return Effect.fail(new InvalidVersion({ version }))
+        const current = link()
+        if (!current) return Effect.fail(notSent())
+        if (
+          options.version === undefined &&
+          current.hello.version !== undefined &&
+          atLeast(current.hello.version, WORKER_VERSION)
+        )
+          return Effect.succeed({ version: current.hello.version, state: "up-to-date" })
+        const updateID = ++req
+        const reply = Deferred.makeUnsafe<UpdateReply, Unknown>()
+        current.updates.set(updateID, reply)
+        current.send({ type: "update", req: updateID, version, mode: options.mode ?? "drain" })
+        return Deferred.await(reply).pipe(
+          Effect.timeoutOrElse({
+            duration: UPDATE_DEADLINE,
+            orElse: () => Effect.fail(new UpdateTimeout({ machine: id })),
+          }),
+          Effect.flatMap((answer) => {
+            if (!answer.ok)
+              return Effect.fail(
+                new UpdateFailed({
+                  machine: id,
+                  reason: answer.reason ?? "refused",
+                  ...(answer.message === undefined ? {} : { detail: answer.message }),
+                }),
+              )
+            return Effect.succeed({
+              version,
+              // Every update the worker takes on starts by fetching the new version.
+              state: answer.state ?? "downloading",
+              ...(answer.runningProcesses === undefined ? {} : { runningProcesses: answer.runningProcesses }),
+              ...(answer.activeForwards === undefined ? {} : { activeForwards: answer.activeForwards }),
+            })
+          }),
+          Effect.ensuring(Effect.sync(() => current.updates.delete(updateID))),
+        )
+      },
+    )
+
   return {
     connect,
     close,
     peer,
-    links: () => link?.links ?? new Set(),
-    hello: () => link?.hello,
-    describe: () => link?.describe?.(),
+    update,
+    refuse: (reason) => {
+      if (state._tag !== "Connected") state = { _tag: "Refused", reason }
+    },
+    connected,
+    links: () => link()?.links ?? new Set(),
+    hello: () => link()?.hello,
+    status: () => {
+      if (state._tag !== "Connected") return state
+      const connection = state.link.describe?.()
+      return { _tag: "Connected", hello: state.link.hello, ...(connection ? { connection } : {}) }
+    },
     // Its driver runs only argv, cwd and env, under the shell the worker names: `sh -c` when it names none, which is
     // the contract every worker can meet. The path rules and shell are read on each use, so a handle taken before the
     // worker first connected follows the machine it turns out to be.
@@ -579,9 +818,7 @@ export const make = (id: Environment.ID): Interface => {
           },
         },
         {
-          home: Effect.suspend(() =>
-            link ? Effect.succeed(link.hello.home) : Effect.fail(new NotSent({ machine: id })),
-          ),
+          home: Effect.map(connected, (hello) => hello.home),
         },
       ),
       get path() {
@@ -639,6 +876,21 @@ class WatchedSet<T> extends Set<T> {
     super.clear()
     this.changed()
   }
+}
+
+const parseVersion = (version: string) => {
+  if (!Schema.is(Version)(version)) return undefined
+  const parts = version.split(".").map(Number)
+  return parts.every(Number.isSafeInteger) ? (parts as [number, number, number]) : undefined
+}
+
+const atLeast = (version: string, minimum: string) => {
+  const left = parseVersion(version)
+  const right = parseVersion(minimum)
+  if (!left || !right) return false
+  if (left[0] !== right[0]) return left[0] > right[0]
+  if (left[1] !== right[1]) return left[1] > right[1]
+  return left[2] >= right[2]
 }
 
 const reveal = (value: string | Redacted.Redacted<string>) =>

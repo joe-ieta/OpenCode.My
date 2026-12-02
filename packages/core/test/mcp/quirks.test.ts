@@ -3,8 +3,8 @@ import fs from "node:fs/promises"
 import path from "node:path"
 import FastCheck from "fast-check"
 import { ConfigMCP } from "@opencode/schema/config/mcp"
+import { EnvironmentHost } from "@opencode/core/environment/host"
 import { Environment } from "@opencode/core/environment/index"
-import { EnvironmentUnavailable } from "@opencode/core/environment/unavailable"
 import { McpTarget } from "@opencode/core/mcp/target"
 import { Effect, Fiber, Layer, Schema, type Scope } from "effect"
 import { TestClock } from "effect/testing"
@@ -332,9 +332,10 @@ describe("MCP protocol quirks", () => {
         Environment.Service.of({
           id: Environment.localID,
           local: false,
+          available: false,
           path,
           files: Environment.makeFiles(Environment.makeMemoryDriver()),
-          spawner: EnvironmentUnavailable.spawner,
+          spawner: EnvironmentHost.unavailableSpawner,
         }),
       )
       const place = yield* (yield* world).open({ environment, servers: { fixture: stdio({ era: "modern" }) } })
