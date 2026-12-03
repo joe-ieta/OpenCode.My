@@ -31,7 +31,7 @@ export const registry = {
   mcp_resilience:
     "Keep MCP tools available through dropped connections and reconnect on demand, using saved tool listings during startup.",
   mcp_skills:
-    "Load skills from MCP servers that offer them (the io.modelcontextprotocol/skills extension), named <server>:<skill>. A server that offers skills no longer has its instructions included.",
+    "Load skills from MCP servers that offer them (the io.modelcontextprotocol/skills extension), named <server>:<skill>.",
   compaction_jobs:
     "List a session's subagents, with their session IDs, and its running background jobs in its compaction checkpoints, so the agent can still continue or account for them after compacting.",
   sqlite_fts:
@@ -49,4 +49,4 @@ export const ui: readonly Key[] = ["full_codemode", "session_go_streaming"]
 export const optInOnly: ReadonlySet<Key> = new Set(["todo"])
 
 /** Flags that stay off outside local and dev builds, whatever `OPENCODE_FLAGS` or config say. */
-export const localOnly: ReadonlySet<Key> = new Set(["opencode_api"])
+export const localOnly: ReadonlySet<Key> = new Set(["opencode_api", "google_ai_plan"])

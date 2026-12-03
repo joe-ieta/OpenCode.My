@@ -38,7 +38,7 @@ export type Error =
   | AIError
   | FileSystem.DirectoryNotFoundError
 
-export type Result = Pick<SessionUsage.Recorded, "tokens" | "cost"> & {
+export type Result = SessionUsage.Recorded & {
   readonly text: string
   /** With `output`, the arguments the model passed to the forced output tool, not yet checked against the schema. */
   readonly output?: unknown
@@ -158,22 +158,12 @@ export const generate = Effect.fn("SessionGenerate.generate")(function* (input: 
           ),
         )
     const usage = SessionUsage.record(response.usage, prepared.model.cost)
-    yield* bus.publish(SessionEvent.UsageRecorded, {
-      sessionID: prepared.session.id,
-      source: "generate",
-      cost: usage.cost,
-      tokens: usage.tokens,
-    })
+    yield* bus.publish(SessionEvent.UsageRecorded, { sessionID: prepared.session.id, source: "generate", ...usage })
     const call =
       input.output === undefined
         ? undefined
         : Message.toolCalls(response.message).find((item) => item.name === OUTPUT_TOOL)
-    return {
-      text: Message.text(response.message),
-      ...(call === undefined ? {} : { output: call.input }),
-      cost: usage.cost,
-      tokens: usage.tokens,
-    }
+    return { text: Message.text(response.message), ...(call === undefined ? {} : { output: call.input }), ...usage }
   }).pipe(instances.provide(input.session))
 })
 

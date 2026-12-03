@@ -1227,7 +1227,6 @@ export function createData(config: CreateDataInput) {
           assistant.native = event.data.native
           assistant.cost = event.data.cost
           assistant.tokens = event.data.tokens
-          assistant.contextTokens = event.data.contextTokens
           if (event.data.snapshot) assistant.snapshot = { ...assistant.snapshot, end: event.data.snapshot }
         })
         return
@@ -1249,7 +1248,6 @@ export function createData(config: CreateDataInput) {
           if (event.data.cost !== undefined && event.data.tokens !== undefined) {
             assistant.cost = event.data.cost
             assistant.tokens = event.data.tokens
-            assistant.contextTokens = event.data.contextTokens
           }
         })
         return
