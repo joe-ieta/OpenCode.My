@@ -497,6 +497,7 @@ test("Session Go answers through the original endpoint when the server does not 
     onGenerateStream: () => streamed++,
     generate: () => {
       generated++
+
       return { text: "Answer from the original endpoint." }
     },
   })
@@ -575,10 +576,12 @@ test("Session Go keeps a multi-round side conversation beside its overview witho
   await input.press("Enter")
   await expect(chat.getByText("Build the Go side conversation.", { exact: true })).toBeVisible()
   expect(generations[0]?.experimental).toBeUndefined()
+  await expectGoModel(page, "Follow main session")
   await model.click()
   const picker = page.getByRole("dialog", { name: "Select model", exact: true })
   const search = picker.getByRole("combobox", { name: "Search models", exact: true })
   await expect(search).toBeEditable()
+  await expect(page.locator('[data-component="session-go-model-info"]')).toBeHidden()
   await expect(chat).toBeVisible()
   await expect(overview).toBeVisible()
   await search.press("Escape")

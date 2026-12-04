@@ -1,5 +1,5 @@
 import { HoverCard } from "@kobalte/core/hover-card"
-import { createMemo, For, onCleanup, Show, type ComponentProps } from "solid-js"
+import { createMemo, createSignal, For, onCleanup, Show, type ComponentProps } from "solid-js"
 import { createKeyed, usePlugin } from "@opencode/plugin/gui"
 import { Button } from "@opencode/ui/button"
 import { Icon } from "@opencode/ui/icon"
@@ -25,6 +25,7 @@ export default function GoChatPanel(props: {
   let scroller: HTMLDivElement | undefined
   let input: HTMLTextAreaElement | undefined
   let modelButton: HTMLButtonElement | undefined
+  const [modelOverlay, setModelOverlay] = createSignal<"hint" | "picker">()
 
   const revision = createMemo(() =>
     props.model
@@ -49,6 +50,16 @@ export default function GoChatPanel(props: {
   const send = () => {
     if (!props.model.canSend()) return
     props.model.send()
+  }
+
+  const pickModel = async () => {
+    setModelOverlay("picker")
+
+    try {
+      await props.model.pickModel()
+    } finally {
+      setModelOverlay(undefined)
+    }
   }
 
   const numbers = createMemo(() => new Intl.NumberFormat(i18n.locale()))
@@ -134,7 +145,17 @@ export default function GoChatPanel(props: {
         <h2 class="text-14-medium text-text-strong">{ctx.t("chat.title")}</h2>
         <span class="text-11-regular text-text-faint">{ctx.t("chat.badge")}</span>
         <div class="ms-auto flex shrink-0 items-center gap-0.5">
-          <HoverCard placement="bottom-end" gutter={4} openDelay={400} closeDelay={100}>
+          <HoverCard
+            placement="bottom-end"
+            gutter={4}
+            openDelay={400}
+            closeDelay={100}
+            open={modelOverlay() === "hint"}
+            onOpenChange={(open) => {
+              if (modelOverlay() === "picker") return
+              setModelOverlay(open ? "hint" : undefined)
+            }}
+          >
             <HoverCard.Trigger
               ref={modelButton}
               onFocus={(event) => {
@@ -149,7 +170,7 @@ export default function GoChatPanel(props: {
                   icon={<Icon name="models" />}
                   aria-label={ctx.t("chat.modelSelect")}
                   disabled={!props.model.ready() || props.model.busy()}
-                  onClick={() => void props.model.pickModel()}
+                  onClick={() => void pickModel()}
                 />
               )}
             />
