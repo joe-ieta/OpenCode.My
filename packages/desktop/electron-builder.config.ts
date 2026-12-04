@@ -59,10 +59,14 @@ const linuxTargets = (process.env.OPENCODE_DESKTOP_LINUX_TARGETS ?? "AppImage,de
 // whole file instead of `multipart/byteranges`, so every differential download failed and fell back to the full
 // installer. One range per request keeps it differential.
 function updateFeed(feed: "dev" | "beta" | "latest") {
+  const config = { provider: "generic", channel: "latest" }
+  const customUrl = process.env.OPENCODE_DESKTOP_UPDATE_URL
+
+  if (customUrl !== undefined) return { ...config, url: customUrl }
+
   return {
-    provider: "generic",
-    url: process.env.OPENCODE_DESKTOP_UPDATE_URL ?? `https://opencode.ai/update/api/${feed}/desktop/opencode/`,
-    channel: "latest",
+    ...config,
+    url: `https://opencode.ai/update/api/${feed}/desktop/opencode/`,
     useMultipleRangeRequest: false,
   }
 }
