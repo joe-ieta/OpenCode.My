@@ -8,7 +8,7 @@
 
 - 2026-11-14，源码基线已同步至 V2 2.3.0 的 `dev@f0089856c0`，合入 227 个上游提交，保留共享项目历史、独立 Side bar、Running、升级迁移及桌面发行补丁。`dev-my` 是桌面维护主线，远端 `sidebar-mode` 保留为 PR 来源引用。二进制与源码同步记录见 [releases.md](releases.md)。
 - 2026-11-14，`dev-my-models` 已合入 `dev-my`，自定义 Provider 与模型管理成为桌面主线的一部分；后续功能不再在临时分支开发。与官方 `dev` 的产品、设计和实现差异汇总见 [dev-my 与官方 dev 的差异](differences.md)。
-- 当前正式版 `v2.4.3-my-0.2.1` 基于 OpenCode 2.4.3，发布 Session Go 初版，提供 Windows x64、Linux amd64 和 arm64 安装包。[正式版下载](https://github.com/joe-ieta/OpenCode.My/releases/tag/v2.4.3-my-0.2.1) · [发行记录](releases.md)
+- 当前正式版 `v2.4.4-my-0.2.5` 基于 OpenCode 2.4.4，提供 Side bar、Session Go 和自定义模型管理，以及 Windows x64、Linux amd64 和 arm64 安装包。[正式版下载](https://github.com/joe-ieta/OpenCode.My/releases/tag/v2.4.4-my-0.2.5) · [发行记录](releases.md)
 - Go 与主会话并排显示，可引用主会话上下文独立追问、选择模型、放大窗口或清空 Go 问答。收起保留问答和草稿。
 - 三个目标使用同一提交 `673f144d63` 和同一模型快照，按正式版本号重建。Windows 候选版已通过人工验收，Linux arm64 CLI 经 QEMU 冒烟验证。[已验收候选版](https://github.com/joe-ieta/OpenCode.My/releases/tag/v2.4.3-my-0.1.37-rc)
 - macOS 暂无本 fork 发行验证；`release-my.ts` 支持 Windows x64 与 Linux x64/arm64。Linux arm64 可在 Ubuntu 24.04 x64 上通过 `qemu-user-static`、`libc6-dev-arm64-cross` 和 binfmt 交叉构建及 CLI 冒烟，正式 ARM64 GUI 验收仍需原生 arm64。完整环境准备、构建和排障见 [发布环境与多架构构建](../KB/release-environment.md)。

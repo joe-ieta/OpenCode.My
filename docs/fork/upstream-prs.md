@@ -4,6 +4,14 @@
 
 > 当前仓库关系以顶层 [AGENTS.md](../../AGENTS.md) 为准：`origin` 是本仓库 GitHub，`upstream` 是官方 GitHub；同步及官方贡献使用官方对应分支。
 
+## 官方 PR 维护（2026-12-05）
+
+三个开放 PR 均已合入官方 `dev@3c74a5f03bdcde2b012657c8a0bd7aa54f093c3f`，各自分支已推送到 `origin`。GitHub 显示三者均为 `OPEN / MERGEABLE / BLOCKED`。
+
+- Windows 原生修复分支为 `fa6815161c`。Windows 文件占用重试单测 8 项、真实 ConPTY 冒烟 2 项通过。重复颜色查询的审核线程仍开放。固定的 OpenTUI 0.9.13 在创建应用时把色板和默认前景、背景合并查询，当前探测保护了旧 ConPTY，并让能答复的终端保留实际色板。[PR #67100](https://github.com/anomalyco/opencode/pull/67100) · [审核线程](https://github.com/anomalyco/opencode/pull/67100#discussion_r4735037942)
+- 简繁中文分支为 `f280d42cc8`。清理已被上游移除的词条，官方 TypeScript 检查、GUI lint 和 35 项语言测试通过。[PR #65049](https://github.com/anomalyco/opencode/pull/65049)
+- 运行中会话分支为 `319bb6dddc`。官方 TypeScript 检查、GUI lint、5 项分支状态测试和 53 项 Client 测试通过。[PR #62851](https://github.com/anomalyco/opencode/pull/62851)
+
 ## #64850 Environment 合并冲突处理（2026-11-26）
 
 - 官方 [#64850](https://github.com/anomalyco/opencode/pull/64850) 合并 `dev@5e000543a6`，本轮提交 `89572c11a3`。Project 同时保留 CrossSpawnSpawner 与 KV 依赖，采用上游本机/远程边界，保留 clone 隔离、根提交校验和原有恢复策略；测试提供 KV 与 SessionInbox。贡献仍限于四个 Core 源码及测试文件。

@@ -2,6 +2,13 @@
 
 二进制发行以 [GitHub Releases](https://github.com/joe-ieta/OpenCode.My/releases) 的完整资产为准。自 2026-11-02 起，所有平台仅使用本仓库 GitHub 的完整安装包与更新清单；旧镜像和分卷流程已停用。源码标签只证明提交已标记，不代表为该版本构建或上传了安装包。环境准备、构建和排障见 [发布环境与多架构构建](../KB/release-environment.md)。
 
+## 2026-12-05 · OpenCode My 2.4.4-my 0.2.5 正式版
+
+- 标签和安装包使用同一源码提交 `d61a42c57e6c710975f146211708f15141a483de`，包含 `upstream/dev@86b6a9d49b`、GitHub 更新源兼容修正和 Session Go 模型详情卡遮挡菜单的修复。[GitHub 正式版](https://github.com/joe-ieta/OpenCode.My/releases/tag/v2.4.4-my-0.2.5)
+- Windows x64 NSIS、Linux amd64 与 arm64 的 AppImage 和 deb 均使用模型快照 `004fd7d94a7e367bb90b3de150e6e546774b539ac1536ab3e658ad51f80bedc9`。五个安装包均未签名。已核对包内版本、架构、更新清单与包内 CLI 的 HTTP/SSE，arm64 通过 QEMU 验证。
+- 全量检查 37/37、Chromium 回归 4/4、桌面打包配置测试 25/25、Code Mode 持久执行回归 29/29，以及 Windows Rust 生成文件漂移检查通过。GitHub 上十个附件的大小和 SHA-256 均与本地一致，五个安装包的公开下载片段及五份元数据的完整下载均通过校验。[SHA256SUMS](https://github.com/joe-ieta/OpenCode.My/releases/download/v2.4.4-my-0.2.5/SHA256SUMS) · [构建信息](https://github.com/joe-ieta/OpenCode.My/releases/download/v2.4.4-my-0.2.5/build.json)
+- 发布上传期间，`dev-my` 和三个官方贡献分支继续同步到 `upstream/dev@3c74a5f03b`，`origin/dev` 跟踪同一提交。[PR 维护记录](../upstream-prs.md)
+
 ## 2026-12-02 · OpenCode My 2.4.3-my 0.1.38-rc Windows x64 本地测试版
 
 - 构建源码为 `47ca5ea0d19171f8f3c591a95b90d943c0d94f24`，包含官方 `upstream/dev@a29a810267`。保留 Side bar、Session Go 和自定义模型，接入上游新版 AI 接口与导航实验。
@@ -35,7 +42,7 @@
 
 | 通道 | 版本 | 平台 | 下载 |
 | --- | --- | --- | --- |
-| 正式发行（Latest） | `2.4.1-my 0.1.29` | Windows x64、Linux amd64/arm64 | [NSIS、AppImage、deb 与校验文件](https://github.com/joe-ieta/OpenCode.My/releases/tag/v2.4.1-my-0.1.29) |
+| 正式发行（Latest） | `2.4.4-my 0.2.5` | Windows x64、Linux amd64/arm64 | [NSIS、AppImage、deb 与校验文件](https://github.com/joe-ieta/OpenCode.My/releases/tag/v2.4.4-my-0.2.5) |
 | 已验收候选版（RC） | `2.4.1-my 0.1.30-rc` | Windows x64 | [NSIS 与校验文件](https://github.com/joe-ieta/OpenCode.My/releases/tag/v2.4.1-my-0.1.30-rc) |
 | 已验收候选版（RC） | `2.4.1-my 0.1.29-rc` | Windows x64 | [NSIS 与校验文件](https://github.com/joe-ieta/OpenCode.My/releases/tag/v2.4.1-my-0.1.29-rc) |
 
