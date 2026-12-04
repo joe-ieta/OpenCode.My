@@ -42,7 +42,12 @@ import { RunningSessions } from "@/shell/sidebar/running"
 import { RecentSessions } from "@/shell/titlebar/recent-sessions"
 import { createNavigationSwitch } from "@/shell/tabs/navigation-switch"
 import { createNavigationGroups } from "@/shell/navigation/groups"
-import { createNavigationGroupsPrune, NavigationSessions } from "@/shell/navigation/sidebar"
+import {
+  createNavigationGroupsPrune,
+  createNavigationWindow,
+  NavigationAnnouncer,
+  NavigationSessions,
+} from "@/shell/navigation/sidebar"
 import { NavigationTabs } from "@/shell/navigation/tabs"
 import { makeEventListener } from "@solid-primitives/event-listener"
 import { createMediaQuery } from "@solid-primitives/media"
@@ -438,8 +443,13 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
               />
             )
 
-            const homeLabel = () =>
-              language.t(settings.appearance.navigationPrototype() ? "sidebar.sessions" : "home.title")
+            const homeLabel = () => {
+              if (settings.appearance.navigationPrototype()) return language.t("sidebar.sessions")
+
+              if (settings.appearance.homeSearch()) return language.t("navigation.allSessions")
+
+              return language.t("home.title")
+            }
 
             const toggleAutomations = () =>
               tabs.toggleAutomations({ automations: layout.route().type === "automations", current: currentTab() })
@@ -599,6 +609,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
 
               const actionClass =
                 "group flex h-7 w-full min-w-0 shrink-0 items-center gap-2 rounded-[6px] px-2 text-[13px] leading-[var(--line-height-compact)] text-v2-text-text-faint hover:text-v2-text-text-base disabled:opacity-50"
+
               const content = (
                 <>
                   <Icon name="folder-add-left" class="shrink-0" />
@@ -785,8 +796,8 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                 category: language.t("command.category.session"),
                 keybind: "mod+shift+f",
                 onSelect: async () => {
-                  // The navigation prototype searches on Home, whose search field takes focus when it opens.
-                  if (settings.appearance.navigationPrototype()) {
+                  // Without a search dialog, search is on Home, whose search field takes focus when it opens.
+                  if (settings.appearance.homeSearch()) {
                     if (layout.route().type !== "home") return void toggleHome()
 
                     return void command.trigger("session.search")
@@ -942,6 +953,12 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                     const navigationGroups = createNavigationGroups()
                     createNavigationGroupsPrune(navigationGroups)
                     const newNavigation = () => settings.general.newNavigation()
+
+                    // One source, auto-archive and live region per window while New navigation is on, in both modes.
+                    const navigationWindow = createMemo(() =>
+                      newNavigation() ? untrack(createNavigationWindow) : undefined,
+                    )
+
                     // The Sessions list brings its own New session and Search rows in place of the sidebar actions.
                     const navigationSessions = () => newNavigation() && settings.navigation.get().mode === "sessions"
 
@@ -1035,6 +1052,9 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                           "ps-3.5": windows() && !props.verticalTabs,
                         }}
                       >
+                        <Show when={navigationWindow()}>
+                          {(navigation) => <NavigationAnnouncer navigation={navigation()} />}
+                        </Show>
                         <Show when={(windows() || linux()) && !hideVerticalTitlebar()}>
                           <WindowsAppMenu command={command} platform={platform} />
                         </Show>
@@ -1355,19 +1375,21 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                                             }}
                                           />
                                         </Match>
-                                        <Match when={navigationSessions()}>
-                                          <NavigationSessions
-                                            groups={navigationGroups}
-                                            onNewSession={openNewTab}
-                                            onSearch={() => command.trigger("sessions.search")}
-                                            actions={
-                                              <>
-                                                {homeButton(true)}
-                                                {automationsButton(true)}
-                                                {settingsButton()}
-                                              </>
-                                            }
-                                          />
+                                        <Match when={navigationSessions() && navigationWindow()}>
+                                          {(navigation) => (
+                                            <NavigationSessions
+                                              navigation={navigation()}
+                                              groups={navigationGroups}
+                                              onNewSession={openNewTab}
+                                              actions={
+                                                <>
+                                                  {homeButton(true)}
+                                                  {automationsButton(true)}
+                                                  {settingsButton()}
+                                                </>
+                                              }
+                                            />
+                                          )}
                                         </Match>
                                         <Match when={newNavigation()}>
                                           <NavigationTabs

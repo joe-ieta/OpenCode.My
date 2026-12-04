@@ -45,11 +45,13 @@ for (const locale of ["en", "ar"] as const) {
       .poll(() =>
         link.evaluate((element) => {
           const title = element.querySelector("[data-titlebar-tab-title]")
+
           if (!title) throw new Error("Missing session title")
           const range = document.createRange()
           range.selectNodeContents(title)
           const text = range.getBoundingClientRect()
           const row = element.getBoundingClientRect()
+
           return getComputedStyle(element).direction === "rtl" ? text.left - row.left : row.right - text.right
         }),
       )
@@ -102,13 +104,16 @@ test("Side bar keeps project history and running sessions separate from the offi
     await expect(projectRows).toHaveText(
       mode === "Side bar" ? ["Used project", "Automatic directory"] : ["Used project"],
     )
+
     if (mode === "Side tabs") await expect(sidebar.locator("[data-titlebar-tab-title]")).toHaveText([a.title])
+
     if (mode === "Side bar") {
       await expect(sidebar.locator("[data-titlebar-tab-title]")).toHaveCount(3)
       await expect(running.getByRole("button").filter({ hasText: c.title })).toBeVisible()
       await expect(sidebar.getByRole("heading", { level: 3 })).toHaveText(["Automatic directory", "Used project"])
     }
   }
+
   await page.reload()
   await expect(running).toBeVisible()
   await expect(sidebar.locator("[data-titlebar-tab-title]")).toHaveCount(3)
@@ -119,6 +124,7 @@ test("Side bar keeps project history and running sessions separate from the offi
 
 test("Running sessions retains known shells when the activity endpoint is unsupported", async ({ page }) => {
   const status = { [b.id]: { type: "running" } }
+
   const shell = {
     id: "sh_legacy",
     status: "running",
@@ -129,7 +135,9 @@ test("Running sessions retains known shells when the activity endpoint is unsupp
     metadata: { sessionID: b.id },
     time: { started: T0 },
   }
+
   let shells = [shell]
+
   const workspace = await mockWorkspace(page, {
     name: "Legacy activity",
     sessions: [a, b],
@@ -138,6 +146,7 @@ test("Running sessions retains known shells when the activity endpoint is unsupp
     shellCommands: () => shells,
     seed: { tabs: [a.id], settings: { appearance: { tabLayout: "sidebar" } } },
   })
+
   await page.goto(sessionHref(b.id))
   const running = page.getByRole("region", { name: "Running sessions", exact: true })
   await expect(running.getByRole("button")).toHaveCount(1)
@@ -194,6 +203,7 @@ test("Side bar keeps idle parents visible while descendant background work runs"
       startedAt: T0,
     },
   ]
+
   const workspace = await mockWorkspace(page, {
     name: "Background activity",
     sessions: [a, { ...b, parentID: a.id }, { ...c, parentID: b.id }],
@@ -201,6 +211,7 @@ test("Side bar keeps idle parents visible while descendant background work runs"
     sessionActivity: () => activity,
     seed: { tabs: [a.id], settings: { appearance: { tabLayout: "sidebar" } } },
   })
+
   await page.goto(sessionHref(a.id))
   const running = page.getByRole("region", { name: "Running sessions" })
   const parent = running.getByRole("button", { name: new RegExp(a.title) })
@@ -280,6 +291,7 @@ test("sidebar and Home share projects and history without opening session tabs",
     await settings.getByRole("button", { name: "Back to app", exact: true }).click()
     await expect(homeRow(a.title)).toBeVisible()
   }
+
   await expect(titles).toHaveText([a.title, b.title])
 
   await sidebar.locator(`a[data-titlebar-tab-link][href="${sessionHref(b.id)}"]`).click({ button: "right" })
@@ -361,11 +373,13 @@ test("Side bar uses Home project menus and edits project settings", async ({ pag
   const settings = page.getByTestId("settings-screen")
   const name = settings.getByRole("textbox", { name: "Project name", exact: true })
   await expect(name).toHaveValue("Managed project")
+
   const updated = page.waitForResponse(
     (response) =>
       response.request().method() === "PATCH" &&
       new URL(response.url()).pathname === "/api/project/proj_projectmanagement",
   )
+
   await name.fill("Renamed project")
   await name.blur()
   expect((await updated).ok()).toBe(true)
@@ -593,6 +607,7 @@ test("Side bar sorts project names independently of activity and persists alphab
       time: { created: T0, updated: T0, active: T0 + 3 - index },
     }),
   )
+
   const workspace = await mockWorkspace(page, {
     name: "ProjectOrder",
     projects: [
@@ -616,6 +631,7 @@ test("Side bar sorts project names independently of activity and persists alphab
     ],
     seed: { tabs: [], settings: { appearance: { tabLayout: "sidebar" } } },
   })
+
   await page.goto("/")
   const sidebar = page.locator('[data-slot="vertical-tabs-sidebar"]')
   const headings = sidebar.getByRole("heading", { level: 3 })
@@ -655,6 +671,7 @@ test("Side bar sorts project names independently of activity and persists alphab
 
 test("Side bar tracks unread results while project rows are collapsed", async ({ page }) => {
   const sessionStatus = { ses_unread_background: { type: "running" } }
+
   const workspace = await mockWorkspace(page, {
     name: "UnreadCurrent",
     projects: [
@@ -673,6 +690,7 @@ test("Side bar tracks unread results while project rows are collapsed", async ({
     sessionStatus,
     seed: { tabs: ["ses_unread_current"], settings: { appearance: { tabLayout: "sidebar" } } },
   })
+
   await page.goto(sessionHref("ses_unread_current"))
   const sidebar = page.locator('[data-slot="vertical-tabs-sidebar"]')
   const running = sidebar.getByRole("region", { name: "Running sessions", exact: true })
@@ -741,9 +759,11 @@ test("Side bar tracks unread results while project rows are collapsed", async ({
 
 test("Side bar keeps pinned projects fixed while the regular project list scrolls", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 480 })
+
   const projects = Array.from({ length: 12 }, (_, index) =>
     project({ id: `proj_scroll_${index}`, directory: `C:/OpenCode/Project${index}`, name: `Project ${index}` }),
   )
+
   await mockWorkspace(page, {
     name: "SidebarScroll",
     projects: [
@@ -843,6 +863,7 @@ test("Side bar keeps pinned projects fixed while the regular project list scroll
   await expect(pinned.getByRole("heading", { level: 3 })).toHaveText(["Project 0", "Project 1"])
   await expect(pinned.getByRole("heading", { name: "Project 0", exact: true })).toBeInViewport()
   const position = await pinned.boundingBox()
+
   if (!position) throw new Error("Pinned projects have no position")
   await scroll.evaluate((element) => {
     element.scrollTop = element.scrollHeight
@@ -899,6 +920,7 @@ test("recent parents stay busy while descendants execute and busy icons resume a
   await page.emulateMedia({ reducedMotion: "no-preference" })
   const child = { id: "ses_busy_descendant", title: "Running child", parentID: a.id }
   const grandchild = { id: "ses_busy_grandchild", title: "Running grandchild", parentID: child.id }
+
   const workspace = await mockWorkspace(page, {
     name: "Family status",
     sessions: [
@@ -910,6 +932,7 @@ test("recent parents stay busy while descendants execute and busy icons resume a
     sessionStatus: { [grandchild.id]: { type: "running" } },
     seed: { tabs: [], settings: { appearance: { tabLayout: "sidebar", tabGrouping: "none" } } },
   })
+
   await page.goto("/")
   const sidebar = page.locator('[data-slot="vertical-tabs-sidebar"]')
   const tab = sidebar.locator(`[data-titlebar-tab-slot]:has(a[href="${sessionHref(a.id)}"])`)
@@ -924,21 +947,26 @@ test("recent parents stay busy while descendants execute and busy icons resume a
       .filter({ hasText: a.title })
       .locator('[data-component="activity-ring"]'),
   ).toBeVisible()
+
   const animations = (target = spinner) =>
     target.evaluate((element) =>
       element
         .getAnimations({ subtree: true })
         .map((animation) => ({ state: animation.playState, time: Number(animation.currentTime) })),
     )
+
   await expect.poll(async () => (await animations()).every((animation) => animation.state === "running")).toBe(true)
+
   const childSpinner = sidebar
     .getByRole("region", { name: "Running sessions", exact: true })
     .getByRole("button")
     .filter({ hasText: grandchild.title })
     .locator('[data-component="activity-ring"]')
+
   await expect
     .poll(async () => {
       const values = await animations(childSpinner)
+
       return values.length > 0 && values.every((animation) => animation.state === "running")
     })
     .toBe(true)
@@ -965,6 +993,7 @@ test("recent parents stay busy while descendants execute and busy icons resume a
   await expect
     .poll(async () => {
       const values = await animations()
+
       return values.length > 0 && values.every((animation) => animation.state === "running")
     })
     .toBe(true)
@@ -986,12 +1015,14 @@ test("recent parents stay busy while descendants execute and busy icons resume a
   await expect
     .poll(async () => {
       const values = await animations()
+
       return values.length > 0 && values.every((animation) => animation.state === "running")
     })
     .toBe(true)
   await expect
     .poll(async () => {
       const values = await animations(childSpinner)
+
       return values.length > 0 && values.every((animation) => animation.state === "running")
     })
     .toBe(true)
@@ -1003,12 +1034,14 @@ test("recent sessions caps each project at five and can reveal a selected overfl
     title: `Large task ${index}`,
     time: { created: T0, updated: T0, viewed: T0, idle: index === 9 ? T0 + 1 : undefined },
   }))
+
   const small = Array.from({ length: 3 }, (_, index) => ({
     id: `ses_small_${index}`,
     title: `Small task ${index}`,
     directory: "C:/OpenCode/Small",
     projectID: "proj_small",
   }))
+
   await mockWorkspace(page, {
     name: "ProjectLimit",
     sessions: [...large, ...small],
@@ -1026,9 +1059,11 @@ test("recent sessions caps each project at five and can reveal a selected overfl
   const sidebar = page.locator('[data-slot="vertical-tabs-sidebar"]')
   const titles = sidebar.locator("[data-titlebar-tab-title]")
   const names = (items: { title: string }[]) => items.map((item) => item.title)
+
   const group = sidebar
     .locator("div[title]")
     .filter({ has: page.getByRole("heading", { name: "Large project", exact: true }) })
+
   await expect(titles).toHaveText(names([...large.slice(0, 5), ...small]))
   await expect(group.getByRole("img", { name: "Unread sessions", exact: true })).toBeVisible()
   await expect(group.getByText("10/10", { exact: true })).toBeVisible()
@@ -1069,9 +1104,11 @@ test("project activity takes priority and completed sessions keep their saved po
     id: `ses_project_active_${index}`,
     title: `Task ${index}`,
   }))
+
   const first = sessions[0]!
   const older = sessions[5]!
   const current = sessions[6]!
+
   const workspace = await mockWorkspace(page, {
     name: "Activity priority",
     sessions,
@@ -1110,6 +1147,7 @@ test("project activity takes priority and completed sessions keep their saved po
 
   const source = await row(sessions[2]!.id).boundingBox()
   const target = await row(sessions[1]!.id).boundingBox()
+
   if (!source || !target) throw new Error("history row has no bounding box")
   await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2)
   await page.mouse.down()
@@ -1151,6 +1189,7 @@ test("recent sessions keep metadata changes in place, advance on completion, and
   const ended = 1700000100000
   const worktree = "C:/OpenCode/Activity order/task"
   const loaded: string[] = []
+
   const workspace = await mockWorkspace(page, {
     name: "Activity order",
     project: { sandboxes: [worktree] },
@@ -1164,6 +1203,7 @@ test("recent sessions keep metadata changes in place, advance on completion, and
     onSession: (id) => loaded.push(id),
     seed: { tabs: [a.id, "ses_child_sidebar"], settings: { appearance: { tabLayout: "sidebar" } } },
   })
+
   await page.goto("/")
   const sidebar = page.locator('[data-slot="vertical-tabs-sidebar"]')
   await expect(sidebar.locator("[data-titlebar-tab-title]")).toHaveText([b.title, c.title, a.title])
@@ -1174,12 +1214,14 @@ test("recent sessions keep metadata changes in place, advance on completion, and
   await expect(preview).toContainText("Branch: task-branch")
   await expect(preview).toContainText(`Worktree: ${worktree}`)
   // The hint reads the run as a day, not a full timestamp, on the session timeline line.
+
   const createdLabel = new Intl.DateTimeFormat("en-US", {
     month: "2-digit",
     day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
   }).format(new Date(ended - 10000))
+
   await expect(preview).toContainText(
     `${createdLabel} → ${new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(ended)} · —`,
   )
@@ -1247,12 +1289,14 @@ test("the Side bar hint reads the session's turns, context and cost", async ({ p
   await sidebar.locator(`[data-titlebar-tab-slot]:has(a[href="${sessionHref(a.id)}"])`).hover()
   const preview = page.locator('[data-component="session-tab-popover"]')
   await expect(preview).toContainText("12 turns · 1.5K tokens · $0.00")
+
   const createdLabel = new Intl.DateTimeFormat("en-US", {
     month: "2-digit",
     day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
   }).format(new Date(ended - 3600000))
+
   await expect(preview).toContainText(
     `${createdLabel} → ${new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(ended)} · 3m12s`,
   )
@@ -1260,11 +1304,14 @@ test("the Side bar hint reads the session's turns, context and cost", async ({ p
 
 test("sidebar loads history before Home mounts and shares live additions and removals", async ({ page }) => {
   const directory = "C:/OpenCode/SidebarLive"
+
   const records = [
     session({ ...a, directory, projectID: "proj_live" }),
     session({ ...b, directory, projectID: "proj_live" }),
   ]
+
   const messages: string[] = []
+
   const mock = await mockServers(page, {
     [SERVER]: {
       directory,
@@ -1277,6 +1324,7 @@ test("sidebar loads history before Home mounts and shares live additions and rem
       },
     },
   })
+
   await seed(page, {
     usedProjects: { local: ["proj_live"] },
     tabs: [a.id],
@@ -1557,9 +1605,11 @@ test("sidebar grouping keeps servers separate and reorders only the chosen proje
   await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 12 })
   await page.mouse.up()
   await expect(titles).toHaveText([c.title, a.title, b.title])
+
   const headers = sidebar
     .locator("div[title]")
     .filter({ has: page.getByRole("heading", { name: "Tabs", exact: true }) })
+
   const remote = headers.filter({ hasText: "Remote" })
   const local = headers.filter({ hasNotText: "Remote" })
   await remote.hover()
@@ -1591,6 +1641,7 @@ test("sidebar grouping keeps servers separate and reorders only the chosen proje
   const localTitle = local.getByRole("button", { name: "Collapse project Tabs", exact: true })
   const from = await remoteTitle.boundingBox()
   const to = await localTitle.boundingBox()
+
   if (!from || !to) throw new Error("project title has no bounding box")
 
   await page.mouse.move(from.x + 35, from.y + from.height / 2)
@@ -1614,6 +1665,7 @@ test("sidebar grouping keeps servers separate and reorders only the chosen proje
   await expect(pinned.locator("[data-titlebar-tab-title]")).toHaveText([c.title, a.title, b.title])
   const pinnedFrom = await remoteTitle.boundingBox()
   const pinnedTo = await localTitle.boundingBox()
+
   if (!pinnedFrom || !pinnedTo) throw new Error("pinned project title has no bounding box")
   await page.mouse.move(pinnedFrom.x + 35, pinnedFrom.y + pinnedFrom.height / 2)
   await page.mouse.down()
@@ -1656,12 +1708,15 @@ test("Side bar switches between project navigation and a most-recent list with g
   const byProject = sidebar.getByRole("button", { name: "By project", exact: true })
   const list = sidebar.getByRole("button", { name: "List", exact: true })
   const addProject = sidebar.locator('[data-action="vertical-tabs-add-project"]')
+
   const headerAddProject = sidebar
     .locator('[data-slot="vertical-tabs"]')
     .getByRole("button", { name: "Add project", exact: true })
+
   const newSession = sidebar
     .locator('[data-slot="vertical-tabs"]')
     .getByRole("button", { name: "New session", exact: true })
+
   const counts = sidebar.locator('[data-slot="project-sessions-totals"]')
   await expect(sidebar.getByRole("heading", { name: "Project sessions", exact: true })).toBeVisible()
   await expect(byProject).toHaveAttribute("aria-pressed", "true")
@@ -1740,9 +1795,11 @@ for (const [locale, title, grouping, projectMode, listMode, addProject, newSessi
     const count = sidebar.locator('[data-slot="project-sessions-totals"]')
     const add = sidebar.locator('[data-action="vertical-tabs-add-project"]')
     const globalNewSession = sidebar.locator('[data-action="vertical-tabs-new-session"]')
+
     const headerAdd = sidebar
       .locator('[data-slot="vertical-tabs"]')
       .getByRole("button", { name: addProject, exact: true })
+
     const headerNewSession = sidebar
       .locator('[data-slot="vertical-tabs"]')
       .getByRole("button", { name: newSession, exact: true })
@@ -1835,9 +1892,11 @@ test("Side bar shows its version hint above Add project, then Search sessions", 
   const brand = sidebar.getByText("OpenCode My", { exact: true })
   const home = sidebar.locator('[data-action="vertical-tabs-home"]')
   const settings = sidebar.locator('[data-action="vertical-tabs-settings"]')
+
   const toggle = sidebar
     .locator('[data-slot="sidebar-header"]')
     .getByRole("button", { name: "Toggle sidebar", exact: true })
+
   const addProject = sidebar.locator('[data-action="vertical-tabs-add-project"]')
   const search = sidebar.locator('[data-action="vertical-tabs-search"]')
   await expect(sidebar.locator('[data-action="vertical-tabs-new-session"]')).toHaveCount(0)
@@ -4403,6 +4462,35 @@ test("archiving the open inbox session opens the row below it, not the next tab"
   await expect(row(first)).toHaveAttribute("data-state", "active")
 })
 
+test("the inbox index asks the server for unarchived sessions only", async ({ page }) => {
+  await mockWorkspace(page, {
+    name: "UnarchivedInbox",
+    sessions: [{ id: "ses_unarchived", title: "Unarchived inbox session", time: { created: T0, updated: T0 } }],
+    seed: {
+      settings: { appearance: { tabLayout: "inbox" } },
+      tabs: [],
+    },
+  })
+
+  // Archived sessions updated more recently would otherwise fill the page and push unarchived ones out of Recent.
+  const index = page.waitForRequest((request) => {
+    const url = new URL(request.url())
+
+    return (
+      request.method() === "GET" &&
+      url.pathname === "/api/session" &&
+      url.searchParams.get("parentID") === "null" &&
+      url.searchParams.get("limit") === "50" &&
+      url.searchParams.get("archived") !== "true"
+    )
+  })
+
+  await page.goto("/")
+
+  expect(new URL((await index).url()).searchParams.get("archived")).toBe("false")
+  await expect(page.locator('[data-slot="sidebar-inbox-item"]')).toHaveText([/Unarchived inbox session/])
+})
+
 test("the inbox lists archived sessions in a collapsed section and pins sessions at the top of Recent", async ({
   page,
 }) => {
@@ -5259,6 +5347,7 @@ test("tab groups reorder without color drift, collapse and auto-expand on naviga
   const sidebar = page.locator('[data-slot="vertical-tabs-sidebar"]')
   const localHeader = sidebar.locator(`[data-tab-group-header][data-group-key="server:${SERVER}"]`)
   const remoteHeader = sidebar.locator(`[data-tab-group-header][data-group-key="server:${REMOTE_SERVER}"]`)
+
   const remoteTab = sidebar.locator(
     `[data-titlebar-tab-slot]:has(a[href="${sessionHref(remoteOne.id, REMOTE_SERVER)}"])`,
   )

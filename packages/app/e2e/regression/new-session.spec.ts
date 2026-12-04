@@ -40,6 +40,7 @@ test("the project picker keeps the draft when a checkout is missing and lets the
   const stale = project({ id: "proj_stale", name: "Removed checkout", directory: "C:/OpenCode/Deleted" })
   const recovered = project({ id: "proj_recovered", name: "Restored checkout", directory: "C:/OpenCode/Restored" })
   let available = false
+
   const view = await openDraft(page, {
     name: "Current checkout",
     directory: current.canonical,
@@ -51,6 +52,7 @@ test("the project picker keeps the draft when a checkout is missing and lets the
       await mockMissingLocation(page, recovered.canonical, () => !available)
     },
   })
+
   await view.editor.fill("Keep this draft")
 
   await newSessionLocation(page).click()
@@ -1272,7 +1274,7 @@ test("executes a selected slash command after creating its worktree", async ({ p
     "Review the latest commit for correctness and regressions. Check the relevant tests and report actionable findings."
 
   await editor(page).fill("/review")
-  const suggestion = page.getByRole("button", { name: "/review Review changes", exact: true })
+  const suggestion = page.getByRole("option", { name: "/review Review changes", exact: true })
   await suggestion.click()
   await expect(editor(page)).toHaveText("/review")
   const pending = await submitPending(page, mock, "/review latest commit")
