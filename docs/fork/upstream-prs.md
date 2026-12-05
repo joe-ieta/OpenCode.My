@@ -6,11 +6,11 @@
 
 ## 官方 PR 维护（2026-12-05）
 
-三个开放 PR 均已合入官方 `dev@3c74a5f03bdcde2b012657c8a0bd7aa54f093c3f`，各自分支已推送到 `origin`。GitHub 显示三者均为 `OPEN / MERGEABLE / BLOCKED`。
+三个开放 PR 已同步到官方 `dev@2909c664d613ac96376d6712e7ecae053e96129e`。GitHub 的 `dev` 规则要求 `unit (linux)`、`typecheck`、`bot-scope`。这三个工作流在各 PR 上均为 `action_required`，需要官方仓库具备写权限的维护者批准。规范和合规检查已通过。三个 PR 的改动均在 `.github/` 之外，规则也未要求解决所有审核线程。[官方规则](https://github.com/anomalyco/opencode/rules/12269218) · [GitHub 审批说明](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks)
 
-- Windows 原生修复分支为 `fa6815161c`。Windows 文件占用重试单测 8 项、真实 ConPTY 冒烟 2 项通过。重复颜色查询的审核线程仍开放。固定的 OpenTUI 0.9.13 在创建应用时把色板和默认前景、背景合并查询，当前探测保护了旧 ConPTY，并让能答复的终端保留实际色板。[PR #67100](https://github.com/anomalyco/opencode/pull/67100) · [审核线程](https://github.com/anomalyco/opencode/pull/67100#discussion_r4735037942)
-- 简繁中文分支为 `f280d42cc8`。清理已被上游移除的词条，官方 TypeScript 检查、GUI lint 和 35 项语言测试通过。[PR #65049](https://github.com/anomalyco/opencode/pull/65049)
-- 运行中会话分支为 `319bb6dddc`。官方 TypeScript 检查、GUI lint、5 项分支状态测试和 53 项 Client 测试通过。[PR #62851](https://github.com/anomalyco/opencode/pull/62851)
+- Windows 原生修复分支为 `0e9661ee6f`。OpenTUI 已合并分阶段探测 `7a04471beb`，默认颜色只查询一次，终端应答后再查询色板。Windows 10 实机对照确认，当前发布依赖 `0.9.13` 移除额外探测后会把截断的 RGB 回复写进提示框，使用官方修复提交则通过全部两项 ConPTY 冒烟。OpenTUI 的色板刷新回归也已通过。OpenCode 升级到含该修复的 OpenTUI 正式发布后可移除兼容探测。[PR #67100](https://github.com/anomalyco/opencode/pull/67100) · [审核线程](https://github.com/anomalyco/opencode/pull/67100#discussion_r4735037942) · [OpenTUI #2262](https://github.com/anomalyco/opentui/pull/2262)
+- 简繁中文分支为 `f4b6100c0b`。全量检查 37/37、GUI lint 和 35 项语言测试通过。[PR #65049](https://github.com/anomalyco/opencode/pull/65049)
+- 运行中会话分支为 `db57a8d61f`。全量检查 37/37、GUI lint、5 项分支状态测试和 53 项 Client 测试通过。[PR #62851](https://github.com/anomalyco/opencode/pull/62851)
 
 ## #64850 Environment 合并冲突处理（2026-11-26）
 
