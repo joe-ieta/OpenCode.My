@@ -1841,6 +1841,46 @@ for (const paid of [true, false]) {
   })
 }
 
+for (const paid of [true, false]) {
+  test(`custom providers surface a model that becomes available after a pending save in the ${paid ? "paid" : "free"} picker`, async ({
+    page,
+  }) => {
+    const fixture = customProviderFixture(paid)
+    const initial = fixture.config.provider()
+    let published = false
+    await openSession(page, {
+      name: `CustomProvidersPending${paid ? "Paid" : "Free"}`,
+      ...fixture.config,
+      provider: () => (published ? fixture.config.provider() : initial),
+      onCustomProviderUpdate: (id, body) => ({
+        ...fixture.config.onCustomProviderUpdate(id, body),
+        credential: "saved",
+        catalog: "pending",
+      }),
+    })
+    await page.locator('[data-action="composer-model"]').click()
+    const picker = page.getByRole("dialog", { name: "Select model", exact: true })
+    await picker.getByRole("button", { name: "Custom providers", exact: true }).click()
+    const dialog = page.getByRole("dialog", { name: "Custom providers", exact: true })
+    await dialog.getByRole("button", { name: "Add custom provider", exact: true }).click()
+    await dialog.getByRole("textbox", { name: "Provider ID", exact: true }).fill("private-gateway")
+    await dialog.getByRole("textbox", { name: "Provider display name", exact: true }).fill("Private gateway")
+    await dialog.getByRole("textbox", { name: "Base URL", exact: true }).fill("http://localhost:8080/v1")
+    await dialog.getByLabel("API key", { exact: true }).fill("fixture-key")
+    await dialog.getByRole("textbox", { name: "Model key", exact: true }).fill("alias")
+    await dialog.getByRole("button", { name: "Save provider", exact: true }).click()
+    await expect(dialog.getByRole("status")).toHaveText(
+      "Provider saved. Model refresh is still pending; reopen the model picker to check availability.",
+    )
+    await expect(dialog.getByRole("button", { name: "Use first model", exact: true })).toHaveCount(0)
+
+    published = true
+    await expect(dialog.getByRole("button", { name: "Use first model", exact: true })).toBeVisible()
+    await dialog.getByRole("button", { name: "Use first model", exact: true }).click()
+    await expect(page.locator('[data-action="composer-model"]')).toHaveText("Private gateway / Alias")
+  })
+}
+
 test("custom provider discovery imports only selected models and preserves hand-written fields", async ({ page }) => {
   const fixture = customProviderFixture()
   const discoveries: Parameters<NonNullable<MockServerConfig["onCustomProviderDiscover"]>>[0][] = []

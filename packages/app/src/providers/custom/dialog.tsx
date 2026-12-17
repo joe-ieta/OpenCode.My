@@ -6,7 +6,7 @@ import type {
   ExperimentalConfigProvidersDiscoverInput,
 } from "@opencode/client/promise"
 import { createStore } from "solid-js/store"
-import { For, Show, onCleanup, onMount } from "solid-js"
+import { For, Show, createEffect, onCleanup, onMount } from "solid-js"
 import { Button } from "@opencode/ui/button"
 import { TextField } from "@opencode/ui/text-field"
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@opencode/ui/dialog"
@@ -91,7 +91,7 @@ export function DialogCustomProviders(props: { directory?: string; providerID?: 
     busy: boolean
     error: string
     result: string
-    ready: boolean
+    catalog: "idle" | "pending" | "ready"
     candidates: CustomProviderCandidate[]
     selected: string[]
     discoveryWarnings: string[]
@@ -115,7 +115,7 @@ export function DialogCustomProviders(props: { directory?: string; providerID?: 
     busy: false,
     error: "",
     result: "",
-    ready: false,
+    catalog: "idle",
     candidates: [],
     selected: [],
     discoveryWarnings: [],
@@ -131,6 +131,14 @@ export function DialogCustomProviders(props: { directory?: string; providerID?: 
 
   let discovery: AbortController | undefined
   let test: AbortController | undefined
+  let catalogTimer: ReturnType<typeof setTimeout> | undefined
+  let catalogCheck = 0
+
+  const stopCatalogCheck = () => {
+    clearTimeout(catalogTimer)
+    catalogTimer = undefined
+    catalogCheck += 1
+  }
 
   const clearTest = () => {
     test?.abort()
@@ -221,6 +229,7 @@ export function DialogCustomProviders(props: { directory?: string; providerID?: 
   const select = (entry?: CustomProviderEntry) => {
     clearTest()
     clearDiscovery()
+    stopCatalogCheck()
     setStore({
       original: entry,
       advanced: advancedDraft(entry),
@@ -233,7 +242,7 @@ export function DialogCustomProviders(props: { directory?: string; providerID?: 
       credentialID: `cred_${uuid()}`,
       error: "",
       result: "",
-      ready: false,
+      catalog: "idle",
       confirmDelete: false,
       rows: entry ? Object.entries(entry.models).map(([id, model]) => row(id, model)) : [row()],
     })
@@ -251,6 +260,7 @@ export function DialogCustomProviders(props: { directory?: string; providerID?: 
   onCleanup(() => {
     clearTest()
     cancelDiscovery()
+    stopCatalogCheck()
     setStore("key", "")
   })
 
@@ -323,6 +333,7 @@ export function DialogCustomProviders(props: { directory?: string; providerID?: 
 
   const importModels = () => {
     clearTest()
+    stopCatalogCheck()
     const rows = store.rows.map((item) => ({ ...item }))
     store.candidates
       .filter((item) => store.selected.includes(item.id))
@@ -350,7 +361,12 @@ export function DialogCustomProviders(props: { directory?: string; providerID?: 
 
         rows[index] = imported
       })
-    setStore({ rows, selected: [], ready: false, result: language.t("customProvider.imported") })
+    setStore({
+      rows,
+      selected: [],
+      catalog: "idle",
+      result: language.t("customProvider.imported"),
+    })
   }
 
   const refresh = async () => {
@@ -379,12 +395,47 @@ export function DialogCustomProviders(props: { directory?: string; providerID?: 
           (props.selection ?? local.model).visible({ providerID: store.id, modelID: model.id }),
       )
 
+  createEffect(() => {
+    if (store.catalog !== "pending" || !usable()) return
+    stopCatalogCheck()
+    setStore("catalog", "ready")
+  })
+
+  // provider.updated/model.updated events update the catalog; this bounded re-read covers a missed or late refresh.
+  const catalogRetryDelays = [500, 1000, 2000, 4000]
+
+  const scheduleCatalogCheck = () => {
+    stopCatalogCheck()
+    const check = catalogCheck
+    let attempt = 0
+
+    const next = () => {
+      if (check !== catalogCheck || usable() || attempt >= catalogRetryDelays.length) return
+
+      catalogTimer = setTimeout(() => {
+        catalogTimer = undefined
+
+        if (check !== catalogCheck) return
+        void refresh()
+          .catch(() => undefined)
+          .then(() => {
+            if (check !== catalogCheck) return
+            attempt += 1
+            next()
+          })
+      }, catalogRetryDelays[attempt])
+    }
+
+    next()
+  }
+
   const save = async (event: SubmitEvent) => {
     event.preventDefault()
 
     if (store.busy || !store.listing) return
     clearTest()
     cancelDiscovery()
+    stopCatalogCheck()
     const keys = store.rows.map((item) => item.id.trim())
 
     if (!keys.length || keys.some((id) => !id) || new Set(keys).size !== keys.length) {
@@ -477,7 +528,7 @@ export function DialogCustomProviders(props: { directory?: string; providerID?: 
         setStore("listing", "revision", saved.revision)
         setStore({
           view: "edit",
-          ready: saved.catalog === "ready",
+          catalog: saved.catalog === "ready" ? "ready" : "pending",
           result: language.t(
             saved.credential === "failed"
               ? "customProvider.keyFailed"
@@ -501,6 +552,8 @@ export function DialogCustomProviders(props: { directory?: string; providerID?: 
         })
         setStore("original", original)
         await refresh()
+
+        if (saved.catalog === "pending" && store.catalog === "pending") scheduleCatalogCheck()
       })
       .catch((error) => setStore("error", formatServerError(error, language.t)))
       .finally(() => setStore("busy", false))
@@ -510,6 +563,7 @@ export function DialogCustomProviders(props: { directory?: string; providerID?: 
     if (store.busy || !store.listing || !store.original) return
     clearTest()
     clearDiscovery()
+    stopCatalogCheck()
     setStore({ busy: true, error: "", result: "" })
     await sdk.api.experimental.config.providers
       .update({
@@ -525,6 +579,7 @@ export function DialogCustomProviders(props: { directory?: string; providerID?: 
           confirmDelete: false,
           original: undefined,
           key: "",
+          catalog: "idle",
           result: language.t(
             saved.credential === "failed"
               ? "customProvider.deletedKeyFailed"
@@ -560,7 +615,15 @@ export function DialogCustomProviders(props: { directory?: string; providerID?: 
   const backToList = () => {
     clearTest()
     clearDiscovery()
-    setStore({ view: "list", key: "", result: "", error: "", confirmDelete: false })
+    stopCatalogCheck()
+    setStore({
+      view: "list",
+      key: "",
+      result: "",
+      error: "",
+      catalog: "idle",
+      confirmDelete: false,
+    })
     void load()
   }
 
@@ -995,7 +1058,7 @@ export function DialogCustomProviders(props: { directory?: string; providerID?: 
                   <Show when={store.original && store.baseURL !== store.original.baseURL}>
                     <p class="custom-provider-hint">{language.t("customProvider.urlChange")}</p>
                   </Show>
-                  <Show when={store.ready && usable()}>
+                  <Show when={usable()}>
                     <Button
                       type="button"
                       variant="outline"
