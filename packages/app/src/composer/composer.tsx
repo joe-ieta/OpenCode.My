@@ -39,7 +39,6 @@ export function Composer(props: {
   readOnly?: boolean
   suggestionBoundary?: () => HTMLElement | undefined
 }) {
-  const dialog = useDialog()
   const command = useCommand()
   const language = useLanguage()
   const data = useData()
@@ -150,11 +149,20 @@ export function Composer(props: {
             model={props.model.model.selection}
             label={modelLabel()}
             onClose={props.model.restoreFocus}
-            onUnpaidClick={() => dialog.show(() => <DialogSelectModelUnpaid model={props.model.model.selection} />)}
           />
         }
       />
     </div>
+  )
+}
+
+// The catalog can report free-only models while a cold Location registers its plugins. Keep the open dialog tied to the
+// paid state so the full picker replaces the simplified one once those providers arrive.
+function ModelPickerDialog(props: { model: ComposerModel["model"]["selection"]; paid: boolean }) {
+  return (
+    <Show when={props.paid} fallback={<DialogSelectModelUnpaid model={props.model} />}>
+      <DialogSelectModel model={props.model} />
+    </Show>
   )
 }
 
@@ -169,7 +177,6 @@ function ComposerModelControl(props: {
   model: ComposerModel["model"]["selection"]
   label: ComposerModelLabel
   onClose: () => void
-  onUnpaidClick: () => void
 }) {
   // A preview paints the chip in its resting state, and the loaded names replace it in place.
   const shouldAnimate = createMemo<boolean>((previous) => previous ?? (props.loading && !props.preview))
@@ -192,10 +199,12 @@ function ComposerModelControl(props: {
   }
 
   const open = (detail: number) => {
-    if (!props.paid) return props.onUnpaidClick()
     // A pointer open keeps focus in the composer, so the dialog returns it to the caret. A keyboard open
     // (a click with no pointer presses) returns focus to this trigger instead of moving it to the editor.
-    void dialog.show(() => <DialogSelectModel model={props.model} />, detail === 0 ? undefined : props.onClose)
+    void dialog.show(
+      () => <ModelPickerDialog model={props.model} paid={props.paid} />,
+      detail === 0 ? undefined : props.onClose,
+    )
   }
 
   // A previewed chip is visible before the catalog loads, so a click on it opens the dialog once loading finishes,
