@@ -12,6 +12,7 @@
 | 2026-10-31 | `oc-headless-v2.2.5` | `2f409d1682`（同步上游 V2 2.2.0 → 2.2.5；tag 指向本记录提交） | 2.2.5 | `oc_core-2.2.5-windows-x64.exe`（234,496,512 B）+ `.sha256` | `f864f46d0dd459e187cc7c5b395d4f4ea041bd456eb0638c11c5190844c0ddbe` | `oc:contract` PASS（138 路径；较基线新增 20 条信息性路径）；`bun run typecheck` 36/36；`oc:build` 产出 223.6 MB；`oc:smoke` PASS（`/api/info` 200 + 版本 2.2.5 / 无凭据 401 / `server.connected` / stderr 空）；CI **待补**：仓库 GitHub Actions 被禁用（dispatch HTTP 422），恢复后补跑 |
 | 2026-11-02 | 仅本地（无标签） | `29ab8a48a1` | 2.2.5 | `oc_core-2.2.5-windows-x64.exe`（238,231,040 B）+ `.sha256`、`build.json` | `a61ab0ded89aa76811dbc837bf6850bfeb9401218d021a6c543ce8b3b0e16724` | 官方 `dev@67139d6827` 同步；trim、客户端重新生成及契约门禁通过；根检查 36/36、SQLite 回归 8/8；隔离系统临时目录与随机端口下，info 200/版本一致、无凭据 401、SSE `server.connected`、stderr 空均通过；不推送、不运行远端 CI |
 | 2026-11-18 | [`oc-headless-v2.3.0`](https://github.com/joe-ieta/OpenCode.My/releases/tag/oc-headless-v2.3.0) | `e932b3241b`（上游 `dev@0220248dc1`） | 2.3.0 | `oc_core-2.3.0-windows-x64.exe`（240,005,120 B）+ `.sha256` | `112af101f1792e23485717a401f5716d0515a1a38f4ec0adc9d48bf26bf73031` | 完整检查 36/36，14 个稳定 API 契约项和 187 个定向测试通过；Windows 本地版本、info HTTP 200、SSE `server.connected` 通过，公开下载已核验；GitHub Actions 被禁用（dispatch HTTP 422），三平台矩阵待补 |
+| 2026-12-17 | [`oc-headless-v2.5.1`](https://github.com/joe-ieta/OpenCode.My/releases/tag/oc-headless-v2.5.1)（正式版） | `06f08e5bb8`（合并上游 `dev@d37b10ce1f`） | 2.5.1 | `oc_core-2.5.1-windows-x64.exe`（252,176,896 B）+ `.sha256` | `a19923c9dfdb84addd8c2543f996c2572e25ebf312a06cc0332f317730f55031` | `bun run check` 36/36；`oc:trim` / `oc:contract`（14 项稳定 API 契约）/ `check:drift` 通过；`oc:smoke` PASS（版本/info 200、无凭据 401、SSE `server.connected`、stderr 空）；已发布为非预发布正式版 |
 
 ## 备注
 
@@ -58,4 +59,4 @@
 - 内核 2.5.1；构建源提交 `06f08e5bb87f3b2544c776a458f2002e8ffa0105`（合并官方 `upstream/dev@d37b10ce1f`），上游已切换为 Rune 桌面，本线保留最小差异 headless 构建与 `packages/qtui`。
 - `artifacts/oc/oc_core-2.5.1-windows-x64.exe`（252,176,896 B），SHA-256 `a19923c9dfdb84addd8c2543f996c2572e25ebf312a06cc0332f317730f55031`；稳定文件 `oc_core.exe`、两份校验侧车及 `build.json` 已同步到主工作区 `artifacts/oc/`，历史版本保留于 `history/` 与 `rebuild-20261202-2.4.3/`。
 - 验证：`bun run check` 36/36；`oc:trim` PASS；`oc:contract` PASS（14 稳定 API 契约项）；`check:drift` PASS；`oc:smoke` PASS（版本/info 200、无凭据 401、SSE `server.connected`、stderr 空）。
-- 按规范仅本机发布，未推送分支或标签、未创建远端 Release、未上传发布物。
+- 本机验收阶段按默认流程未推送；同日按用户正式发布授权推送 `oc-headless` 分支与标签 `oc-headless-v2.5.1`，创建非预发布 GitHub Release（Windows x64 正式版，资产为版本化二进制与 `.sha256`）；未上传其他平台产物。
