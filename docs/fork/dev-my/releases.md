@@ -2,6 +2,19 @@
 
 二进制发行以 [GitHub Releases](https://github.com/joe-ieta/OpenCode.My/releases) 的完整资产为准。自 2026-11-02 起，所有平台仅使用本仓库 GitHub 的完整安装包与更新清单；旧镜像和分卷流程已停用。源码标签只证明提交已标记，不代表为该版本构建或上传了安装包。环境准备、构建和排障见 [发布环境与多架构构建](../KB/release-environment.md)。
 
+## 2026-12-17 · OpenCode My 2.5.1-my 0.2.11-rc Windows x64 本地测试版
+
+- 2026-12-17（Asia/Shanghai）在 Windows x64、Bun 1.4.4 下构建；上游基线为 `2.5.1`（合并 `upstream/dev@e63e5a4b3f`，为 Rune 桌面迁移前最后一个保留 Electron 桌面的官方提交）。安装包保留本地，未推送 tag、未创建远端 Release、未上传任何发布物。
+- 构建提交：`5b91a3acd203555e9fe508404917fd31d73a99b7`（`chore(sync): merge upstream dev at e63e5a4b3f`），基于 `origin/dev-my@148dbc7924`。
+- 主要变化：同步官方 `upstream/dev` 从 `3c74a5f03b`（2.4.4）到 `e63e5a4b3f`（2.5.1）：接入 V2 2.5.0/2.5.1 的 AI、MCP、Code Mode、Machine、TUI、桌面与模型目录更新；保留 Side bar、Session Go、自定义 Provider 管理与模型文本测试、OpenAI-compatible 模型发现、V1 升级确认/历史迁移及 Rust CLI Windows 修复。官方随后已删除 Electron 包并用 Rust/Rune 重写桌面，本版按约定停在迁移前，不含 2.6.0/Rune 桌面变更。
+- 验证：`bun install --frozen-lockfile`；`bun run check` 40/40；`packages/cli-rs` `check:drift` 无差异；App 单元测试 3279/3279；App/Client/Core/Server 定向往返测试（含合并冲突文件）通过；发布脚本内置 CLI 的模型目录（9,387 个模型）、服务发现、共享 V1 数据库、升级确认与历史迁移冒烟通过。
+- 安装包：`opencode-desktop-win-x64.exe`，295,189,354 字节；SHA256 `adcac8da0707aebe3b9206d51d8d90a5f397dda7083c6df8587cb246f4173720`；`latest.yml` SHA512 `0YUAPsVy3v25h8z+UdqpBdwK+2z9olj1IIi2G4ee+qG67ELPbyPCDVRFwLbKvI1cQ/Cx+eCU6xzxLlmDS/3/Sg==`，大小一致；`SHA256SUMS` 独立重算一致。
+- VersionInfo 为 `OpenCode My` / `2.5.1-my-0.2.11-rc`；ASAR 258,312,142 字节、SHA256 `2156b4785b9cec6e5db2d5f75fe0b12faea52377e26c9adac3e7150e6478c8cd`，内部版本 `2.5.1-my-0.2.11-rc`；内置 CLI 299,476,480 字节、SHA256 `69c5c1ba6092a462690bf27b2c988b893b6a5c1aec692da78b8fa3a95c40a3db`，版本 `opencode v2.5.1-my-0.2.11-rc`，`opencode-cli.version` 一致；`app-update.yml` 指向 GitHub 更新源（对应 Release 未创建，自动更新不可用）；安装包未签名。
+- 打包后的 CLI 隔离冒烟：版本 `2.5.1-my-0.2.11-rc`、`/api/info` 200、无凭据 401、`/api/event` 收到 `server.connected`、stderr 空；全部通过。
+- 产物目录：`dist/releases/v2.5.1-my-0.2.11-rc/`，包含安装包、`latest.yml`、`SHA256SUMS`、`build.json`；均未提交到 Git。
+- 模型快照：`.cache/desktop-my/2.5.1-my-0.2.11-rc/models-catalog.json`，11,191,647 字节，SHA256 `5f5b671b417c987b1be511898d8ce88f00a034d75240ec21c2feca1cafec4a78`；332 个 Provider、9,387 个模型。
+- 建议安装后人工复测：Side bar 项目分组/折叠/排序/隐藏与重启保留、Session Go 流式对话、自定义 Provider 保存/pending 回读/测试/删除、模型选择器冷启动、V1 升级确认与历史迁移、桌面更新源展示；上游 2.4.5–2.5.1 新增功能按需抽检。
+
 ## 2026-12-05 · OpenCode My 2.4.4-my 0.2.5 正式版
 
 - 标签和安装包使用同一源码提交 `d61a42c57e6c710975f146211708f15141a483de`，包含 `upstream/dev@86b6a9d49b`、GitHub 更新源兼容修正和 Session Go 模型详情卡遮挡菜单的修复。[GitHub 正式版](https://github.com/joe-ieta/OpenCode.My/releases/tag/v2.4.4-my-0.2.5)
