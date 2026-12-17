@@ -158,3 +158,10 @@ bun run qtoc:sync
 - 复用 `2.4.1-my-0.1.29` 的已归档模型快照，SHA-256 为 `1a4503d6338ffdebd892596dce111ee1b7d1f6221a4ad99c5af65d215be37777`。
 - 构建时类型检查 18/18，lint 0 错误、2994 警告。Windows 冒烟验证版本、健康接口 200、未认证访问 401、工具列表含 `question`、SSE `server.connected`、stderr 为空。
 - 本轮为本地重建，沿用已有发布标签 `qt-headless-v1.19.6` 和 `qt-headless-v1.19.6.1` 的历史记录。
+
+## 2026-12-17 Windows x64 本机重建
+
+- 内核 1.19.6；构建源提交 `095a85e09e7fabaddfad34819ba866b846a15d14`，包含官方 `v1@c618499abc63a8f3006ab640c698e45b1e77ccf8`；本轮无新增上游同步。
+- 归档 `artifacts/qtoc/qtoc_core-1.19.6-windows-x64.exe`（165,011,968 B），SHA-256 `c9c7293a6847a935817541b3c70952143172d2df8ef9ad79c5248bcd92b4d282`；稳定文件 `qtoc_core.exe`、两份校验侧车及 `build.json` 已同步到主工作区 `artifacts/qtoc/`。
+- 验证：`qtoc:trim` 0 变更；typecheck 18/18；lint 0 errors；隔离目录冒烟通过：版本 1.19.6、健康接口 200、无凭据 401、工具列表含 `question`（14 个）、SSE `server.connected`、stderr 空。
+- 仅本地重建，未创建或移动发行标签，未推送分支、发布物或远端 CI。
