@@ -52,3 +52,10 @@
 - `artifacts/oc/rebuild-20261202-2.4.3/oc_core-2.4.3-windows-x64.exe` 为 243609600 字节，SHA-256 为 `5ae0ced544cc68722733d0031fb296f26571a0701917a490bbdd7f05a3b8ed84`。同目录保存校验文件和 `build.json`。
 - 使用源码中的模型快照，SHA-256 为 `84218d33aacf0f589e872e5854b55f2b27b7a9da71bc7b1ff3bc64023f5f612f`。完整检查 38/38，headless 裁剪及 14 项稳定 API 契约通过。
 - 隔离环境冒烟通过，包含版本、信息接口 200、未认证访问 401、SSE `server.connected` 和空 stderr。构建物仅在本机归档。
+
+## 2026-12-17 Windows x64 本机同步与发布
+
+- 内核 2.5.1；构建源提交 `06f08e5bb87f3b2544c776a458f2002e8ffa0105`（合并官方 `upstream/dev@d37b10ce1f`），上游已切换为 Rune 桌面，本线保留最小差异 headless 构建与 `packages/qtui`。
+- `artifacts/oc/oc_core-2.5.1-windows-x64.exe`（252,176,896 B），SHA-256 `a19923c9dfdb84addd8c2543f996c2572e25ebf312a06cc0332f317730f55031`；稳定文件 `oc_core.exe`、两份校验侧车及 `build.json` 已同步到主工作区 `artifacts/oc/`，历史版本保留于 `history/` 与 `rebuild-20261202-2.4.3/`。
+- 验证：`bun run check` 36/36；`oc:trim` PASS；`oc:contract` PASS（14 稳定 API 契约项）；`check:drift` PASS；`oc:smoke` PASS（版本/info 200、无凭据 401、SSE `server.connected`、stderr 空）。
+- 按规范仅本机发布，未推送分支或标签、未创建远端 Release、未上传发布物。
