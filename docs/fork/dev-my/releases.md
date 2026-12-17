@@ -2,6 +2,27 @@
 
 二进制发行以 [GitHub Releases](https://github.com/joe-ieta/OpenCode.My/releases) 的完整资产为准。自 2026-11-02 起，所有平台仅使用本仓库 GitHub 的完整安装包与更新清单；旧镜像和分卷流程已停用。源码标签只证明提交已标记，不代表为该版本构建或上传了安装包。环境准备、构建和排障见 [发布环境与多架构构建](../KB/release-environment.md)。
 
+## 2026-12-17 · OpenCode My 2.5.1-my 0.2.12 正式版（官方 Electron 最后提交版本；含 PR #38）
+
+- 2026-12-17（Asia/Shanghai）发布为 GitHub 正式版（Latest，非预发布），仅更新 dev-my 桌面线，不涉及 oc-headless / qt-headless。标签 `v2.5.1-my-0.2.12` 指向源码提交 `a9fb40ea4a40bbabb7209ba5dc8ac96ca5f2a89c`；长期支持分支 `oc-v2.5.1-dev-my-lts` 已在发布前同步至同一提交。[GitHub 正式版](https://github.com/joe-ieta/OpenCode.My/releases/tag/v2.5.1-my-0.2.12)
+- 主要变化：合入 [PR #38](https://github.com/joe-ieta/OpenCode.My/pull/38)（`fix(app): switch an open model picker when paid providers arrive`），修复付费 Provider 在冷启动 Location 就绪后到达时，已打开的免费模型选择器不切换为完整模型选择器的问题。其余与 `v2.5.1-my-0.2.11` 相同：官方上游最后一个保留 Electron 桌面的提交 `upstream/dev@e63e5a4b3f7fc50141c86d60fd38583e6d7026c5`；保留 Side bar、Session Go、自定义 Provider 管理、V1 升级确认与历史迁移及 Rust CLI Windows 修复；`--stable` 构建，安装包未签名。
+- Windows x64、Linux amd64、Linux arm64 使用同一源码提交与模型快照 `e527c73b5151ed306a9f9b03eabff23074d16989718234d56f99c039f1a98757`（11,189,338 字节；构建日志 332 providers / 9,382 models）。
+- 发布资产共 10 个：5 个安装包（Windows x64 NSIS；Linux amd64/arm64 各 AppImage、deb）、`latest.yml`、`latest-linux.yml`、`latest-linux-arm64.yml`、`SHA256SUMS`（覆盖全部 5 个安装包）与 `build.json`（三目标、文件哈希与 `electronFinal: true`）。GitHub 服务端资产大小及 SHA256 与本地一致；公开元数据下载校验一致。
+- Windows x64 核对：`opencode-desktop-win-x64.exe` 295,171,824 字节，SHA256 `4ad1f29ae7fd41856cf3ad8253b1a0ab006c317f6bb3b437f5716e6a05c143df`；`latest.yml` SHA512 与大小一致；VersionInfo `OpenCode My` / `2.5.1-my-0.2.12`；ASAR 258,312,598 字节、SHA256 `8f9db028f2fb20f49cc6e035b19c60d07948312874601aaac3cb1d3074eee50e`，内部版本 `2.5.1-my-0.2.12`；内置 CLI 299,473,920 字节、SHA256 `a68d4ce278f9eab6e5244c247ff77aad505f3ba94337527f4fbc7d13a928a1c1`，版本 `opencode v2.5.1-my-0.2.12`；`app-update.yml` 指向本标签。打包 CLI 隔离冒烟通过：版本 `2.5.1-my-0.2.12`、`/api/info` 200、无凭据 401、SSE `server.connected`、stderr 空。
+- Linux 核对（Ubuntu 24.04 容器，Bun 1.4.4）：五个安装包 `SHA256SUMS` 全部通过；四个 Linux 安装包实际解包验证，deb `Package: opencode-my`、`Version: 2.5.1~my~0.2.12`、Architecture `amd64`/`arm64`；两架构 ASAR 内部版本 `2.5.1-my-0.2.12`，内置 CLI 均输出 `opencode v2.5.1-my-0.2.12`（arm64 经 QEMU）；同架构 AppImage 与 deb 的 `app.asar` 与 `opencode-cli` 字节一致；两份 Linux 更新清单的版本、目标文件、大小与 SHA512 均匹配。ARM64 GUI 尚未经过原生 arm64 人工验收。
+- 全仓检查 `bun run check` 40/40；PR #38 CI `unit (linux)` 通过。
+
+| 文件 | 字节 | SHA256 |
+| --- | ---: | --- |
+| `opencode-desktop-win-x64.exe` | 295,171,824 | `4ad1f29ae7fd41856cf3ad8253b1a0ab006c317f6bb3b437f5716e6a05c143df` |
+| `opencode-desktop-linux-amd64.deb` | 290,683,816 | `172c8eb2c8deb7787bf4eb2f3a4ec3cf077d1587b99a06ec54d37e51fccf35e5` |
+| `opencode-desktop-linux-arm64.AppImage` | 346,803,495 | `c637192d9046605a94872b8ae80f8751f7fbc74135f8cc5fec3eea1e696c82a2` |
+| `opencode-desktop-linux-arm64.deb` | 279,199,180 | `ea81bbfa77effb04d635f47a2a9114be30f67140af93102775d903b11fa7682a` |
+| `opencode-desktop-linux-x86_64.AppImage` | 347,667,599 | `e43c9907623bea3c6d15741fb3c5534e85a5ee244539d6c5f5e06d050670b698` |
+| `latest.yml` | 363 | `12fc634b364a517b3226f80e338067e316af324a45a2c2898150478a434ef2e6` |
+| `latest-linux.yml` | 571 | `85e9e31a31f6ebcb1d267907c5058b7db88c0d5b1026a4f6e2ef9f7ef4b6a9e6` |
+| `latest-linux-arm64.yml` | 569 | `a7a5d9a94637499d6aa1998795d5941d9187dc4dd30e2b3d2fa8c13e23939aba` |
+
 ## 2026-12-17 · OpenCode My 2.5.1-my 0.2.11 正式版（官方上游最后一个 Electron 桌面提交版本）
 
 - 2026-12-17（Asia/Shanghai）发布为 GitHub 正式版（Latest，非预发布）。本版是官方上游最后一个保留 Electron 桌面的提交 `upstream/dev@e63e5a4b3f7fc50141c86d60fd38583e6d7026c5` 对应的发布物，也是上游 2.6.0 迁移 Rune 桌面重写前的 Electron 桌面基线；发布后自 `dev-my` 创建长期支持分支 `oc-v2.5.1-dev-my-lts`。[GitHub 正式版](https://github.com/joe-ieta/OpenCode.My/releases/tag/v2.5.1-my-0.2.11)
@@ -77,7 +98,7 @@
 
 | 通道 | 版本 | 平台 | 下载 |
 | --- | --- | --- | --- |
-| 正式发行（Latest，官方 Electron 最后提交版本） | `2.5.1-my 0.2.11` | Windows x64、Linux amd64/arm64 | [NSIS、AppImage、deb 与校验文件](https://github.com/joe-ieta/OpenCode.My/releases/tag/v2.5.1-my-0.2.11) |
+| 正式发行（Latest，官方 Electron 最后提交版本） | `2.5.1-my 0.2.12` | Windows x64、Linux amd64/arm64 | [NSIS、AppImage、deb 与校验文件](https://github.com/joe-ieta/OpenCode.My/releases/tag/v2.5.1-my-0.2.12) |
 | 已验收候选版（RC） | `2.4.1-my 0.1.30-rc` | Windows x64 | [NSIS 与校验文件](https://github.com/joe-ieta/OpenCode.My/releases/tag/v2.4.1-my-0.1.30-rc) |
 | 已验收候选版（RC） | `2.4.1-my 0.1.29-rc` | Windows x64 | [NSIS 与校验文件](https://github.com/joe-ieta/OpenCode.My/releases/tag/v2.4.1-my-0.1.29-rc) |
 

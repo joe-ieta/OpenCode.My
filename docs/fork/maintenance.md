@@ -8,7 +8,7 @@
 
 - `origin`：`https://github.com/joe-ieta/OpenCode.My.git`（本仓库唯一发布远端）；`upstream`：`https://github.com/anomalyco/opencode.git`（官方上游）。当前沿用已认证的 HTTPS 传输；配置好 SSH 后可使用同一 GitHub 仓库的 SSH 地址。顶层 [AGENTS.md](../../AGENTS.md) 的仓库约束覆盖旧配置。
 - 源码、标签及全部平台发布物只发布到 `origin` 的 GitHub；Windows 使用完整安装包，停用 Gitee 与分卷发布流程。
-- GitHub 默认分支为 `dev-my`；`dev` 仅镜像官方 `upstream/dev`，不放 fork 改动或额外同步合并提交。三条维护线仍为 `dev-my`、`oc-headless`、`qt-headless`；2026-12-17 另建 Electron 桌面长期支持分支 `oc-v2.5.1-dev-my-lts`（自 `dev-my` 创建，锚定正式版 `v2.5.1-my-0.2.11`）。对齐镜像前核对独有提交归属并保留归档，更新时使用明确旧 SHA 的 `--force-with-lease`，不改写维护线。
+- GitHub 默认分支为 `dev-my`；`dev` 仅镜像官方 `upstream/dev`，不放 fork 改动或额外同步合并提交。三条维护线仍为 `dev-my`、`oc-headless`、`qt-headless`；2026-12-17 另建 Electron 桌面长期支持分支 `oc-v2.5.1-dev-my-lts`（自 `dev-my` 创建，当前同步至正式版 `v2.5.1-my-0.2.12` 源码提交）。对齐镜像前核对独有提交归属并保留归档，更新时使用明确旧 SHA 的 `--force-with-lease`，不改写维护线。
 - 使用当前分支根 `package.json` 的 `packageManager` 指定 Bun；本次三个分支均为 **bun@1.4.4**。切换 V1/V2 后重新安装对应 lockfile，不共享一份假定兼容的依赖目录。
 - 多条线同时工作时用独立 worktree，避免在有运行任务的目录里切分支；文档更新和检查不要求重启正在使用的桌面或后台服务。
 
