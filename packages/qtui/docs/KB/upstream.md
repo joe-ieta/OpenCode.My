@@ -90,6 +90,7 @@
 | `qt-headless-v1.19.3.1` | 首个 1.19.3 发布（上游 `upstream/v1` 同步 `dfb56f76c7..a1f604bbe0`（9 个提交）+ trim/lockfile 重建）；标签指向 `ad5666f7da` | `--version` 1.19.3；构建内建 smoke 通过；`/global/health` 正常；tool ids 含 `question`；SSE `server.connected`；stderr 空；本地构建 120.3 MB；CI **待补**：仓库 GitHub Actions 被禁用（标签推送/手动 dispatch 均 HTTP 422），恢复后补跑 |
 | `qt-headless-v1.19.5.1` | 首个 1.19.5 发布（上游 `upstream/v1` 同步 `a1f604bbe0..006d837c50`（16 个提交）+ trim/lockfile 重建 + Bun 1.4.4）；标签指向本次记录提交 | `--version` 1.19.5；构建内建 smoke 通过；`/global/health` 返回 `{"healthy":true,"version":"1.19.5"}`；tool ids 含 `question`（冷启动约 50s）；SSE `server.connected`；stderr 空；本地构建 155.5 MB；CI **待补**：仓库 GitHub Actions 仍被禁用（dispatch HTTP 422），恢复后补跑 |
 | `qt-headless-v1.19.6.1` | [`qt-headless-v1.19.6` 的 Windows x64 发行](https://github.com/joe-ieta/OpenCode.My/releases/tag/qt-headless-v1.19.6)，两标签指向构建提交 `1e2097f487`。二进制 164,482,560 B，SHA256 `8a324f2c131937fe4b69f80909311a3ee191c50aed429cc174a05cb8594db349` | 版本、health 200、SSE 首条 `server.connected` 和公开下载均通过。GitHub Actions 被禁用（dispatch HTTP 422），三平台矩阵待补 |
+| `qt-headless-v1.19.6.2` | [`qt-headless-v1.19.6.2` 的 Windows x64 正式版](https://github.com/joe-ieta/OpenCode.My/releases/tag/qt-headless-v1.19.6.2)，标签指向构建提交 `095a85e09e`。二进制 165,011,968 B，SHA256 `c9c7293a6847a935817541b3c70952143172d2df8ef9ad79c5248bcd92b4d282` | 版本 1.19.6、health 200、无凭据 401、tool ids 含 `question`（14 个）、SSE `server.connected`、stderr 空；已发布为非预发布正式版 |
 
 ## 本地 delta 与上游化状态
 
@@ -165,3 +166,9 @@ bun run qtoc:sync
 - 归档 `artifacts/qtoc/qtoc_core-1.19.6-windows-x64.exe`（165,011,968 B），SHA-256 `c9c7293a6847a935817541b3c70952143172d2df8ef9ad79c5248bcd92b4d282`；稳定文件 `qtoc_core.exe`、两份校验侧车及 `build.json` 已同步到主工作区 `artifacts/qtoc/`。
 - 验证：`qtoc:trim` 0 变更；typecheck 18/18；lint 0 errors；隔离目录冒烟通过：版本 1.19.6、健康接口 200、无凭据 401、工具列表含 `question`（14 个）、SSE `server.connected`、stderr 空。
 - 仅本地重建，未创建或移动发行标签，未推送分支、发布物或远端 CI。
+
+## 2026-12-17 正式发布
+
+- 按用户正式发布授权，将本轮重建作为 Windows x64 正式版发布：标签 `qt-headless-v1.19.6.2`（构建提交 `095a85e09e7fabaddfad34819ba866b846a15d14`，官方上游 `v1@c618499abc63a8f3006ab640c698e45b1e77ccf8`），GitHub Release 为非预发布。
+- 发布资产：`qtoc_core-1.19.6-windows-x64.exe`（165,011,968 B，SHA256 `c9c7293a6847a935817541b3c70952143172d2df8ef9ad79c5248bcd92b4d282`）及同名 `.sha256`；推送 `qt-headless` 分支与上述标签。
+- 既有 `qt-headless-v1.19.6` 与 `qt-headless-v1.19.6.1` 标签及既有发行保持不变；此前本地重建记录中的“仅本地”描述为当时状态。
