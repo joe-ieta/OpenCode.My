@@ -6,7 +6,7 @@ import type { SessionMessageAssistant } from "@opencode/client/promise"
 import { expect, test, type Locator, type Page } from "@playwright/test"
 import { NO_PROVIDER, SERVER, T0, expectPath, holdRoute, pageMessagesFrom, provider, sessionHref } from "../utils/app"
 import { mockWorkspace, openDraft, openSession } from "../utils/workspace"
-import { mockPluginsActivating, type MockServerConfig } from "../utils/mock-server"
+import { mockPluginsActivating, type MockProviderCatalog, type MockServerConfig } from "../utils/mock-server"
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] })
 
@@ -1171,6 +1171,78 @@ test("a catalog refresh cannot replace an existing session's model", async ({ pa
   await view.editor.press("Enter")
   await expect.poll(() => prompts.length).toBe(2)
   expect(switches).toEqual([{ model: { id: "beta", providerID: "opencode" } }])
+})
+
+test("an open free model picker becomes the full picker when a paid provider arrives", async ({ page }) => {
+  const free = {
+    id: "opencode",
+    name: "OpenCode",
+    models: {
+      "free-pickle": { id: "free-pickle", name: "Free Pickle", cost: { input: 0, output: 0 } },
+    },
+  }
+
+  const partial = { all: [free], connected: ["opencode"], default: { providerID: "opencode", modelID: "free-pickle" } }
+
+  const full = {
+    all: [
+      free,
+      {
+        id: "deepseek200",
+        name: "LiteLLM@200",
+        models: {
+          "deepseek-v4.1-flash": {
+            id: "deepseek-v4.1-flash",
+            name: "DeepSeek V4.1 Flash",
+            cost: { input: 1, output: 1 },
+          },
+        },
+      },
+    ],
+    connected: ["opencode", "deepseek200"],
+    default: { providerID: "deepseek200", modelID: "deepseek-v4.1-flash" },
+  }
+
+  let catalog: MockProviderCatalog = partial
+
+  const view = await openSession(page, {
+    name: "CatalogLatePaid",
+    sessions: [
+      {
+        id: "ses_catalog_late_paid",
+        agent: "build",
+        model: { id: "deepseek-v4-flash-dspark", providerID: "deepseek_local" },
+      },
+    ],
+    provider: () => catalog,
+  })
+
+  const control = page.locator('[data-action="composer-model"]')
+  await expect(control).toHaveText("deepseek_local / deepseek-v4-flash-dspark (unavailable)")
+  await control.click()
+  const picker = page.getByRole("dialog", { name: "Select model", exact: true })
+  await expect(picker.getByText("Free Pickle", { exact: true })).toBeVisible()
+  await expect(picker.getByRole("button", { name: "Manage models", exact: true })).toHaveCount(0)
+
+  catalog = full
+  await view.push([
+    {
+      id: "evt_catalog_provider_paid",
+      created: T0 + 1,
+      type: "provider.updated",
+      location: { directory: view.directory },
+      data: {},
+    },
+    {
+      id: "evt_catalog_provider_paid_models",
+      created: T0 + 2,
+      type: "model.updated",
+      location: { directory: view.directory },
+      data: {},
+    },
+  ])
+  await expect(picker.getByRole("button", { name: "Manage models", exact: true })).toBeVisible()
+  await expect(page.getByRole("dialog", { name: "Select model", exact: true })).toHaveCount(1)
 })
 
 test("an existing session's model never shows a fallback while its agent loads", async ({ page }) => {
