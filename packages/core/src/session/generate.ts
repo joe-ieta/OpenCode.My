@@ -8,7 +8,6 @@ import {
   Message,
   type StreamEvent,
   SystemPart,
-  UnsupportedOperationError,
 } from "@opencode/ai/effect"
 import { Duration, Effect, Stream, type JsonSchema } from "effect"
 import { Agent } from "../agent.js"
@@ -91,7 +90,7 @@ const prepare = Effect.fn("SessionGenerate.prepare")(function* (input: Input, da
           database.db,
           selection.session.id,
           selection.instructions,
-          model.ref,
+          model,
         )
         const transcript = SessionModelRequest.baseTranscript({
           agent: selection.agent.info,
@@ -99,6 +98,7 @@ const prepare = Effect.fn("SessionGenerate.prepare")(function* (input: Input, da
           tools: selection.tools,
           initial: history.initial,
           messages: history.messages,
+          attachmentPaths: yield* context.attachmentPaths(history.messages),
         })
         const req = yield* context.request.generate({
           session: selection.session,
@@ -180,7 +180,7 @@ export const stream = Effect.fn("SessionGenerate.stream")(function* (input: Inpu
   return yield* Effect.gen(function* () {
     if (input.output !== undefined)
       return yield* new AIError({
-        reason: new UnsupportedOperationError({
+        reason: new AIError.Unsupported({
           message: "Streaming generation does not support structured output.",
           operation: "generate",
         }),
@@ -260,16 +260,11 @@ const failureEvent = (
   message: string,
 ): SessionGenerateEvent.StreamEvent => ({ type: "error", reason, message })
 
-const timeoutReason = (error: AIError): "timeout" | "error" =>
-  error.reason._tag === "Timeout" ||
-  (error.reason._tag === "Transport" &&
-    (error.reason.code === "Timeout" || error.reason.code === "idle-timeout"))
-    ? "timeout"
-    : "error"
+const timeoutReason = (error: AIError): "timeout" | "error" => (error.reason._tag === "Timeout" ? "timeout" : "error")
 
 const isToolChoiceRejected = (error: unknown): error is AIError => {
   if (!(error instanceof AIError)) return false
-  if (error.reason._tag === "UnsupportedOperation") return true
+  if (error.reason._tag === "Unsupported") return true
   if (error.reason._tag !== "InvalidRequest") return false
   if (error.reason.parameter === "tool_choice" || error.reason.parameter === "toolChoice") return true
   return /tool[_ ]?choice/i.test(`${error.reason.message}\n${error.reason.body ?? ""}`)

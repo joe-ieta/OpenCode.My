@@ -250,7 +250,7 @@ export function createSessionInbox(options: { archived?: boolean } = {}) {
 
         return data.session.apply(sessions).map((session): InboxEntry => {
           const project = projectSettingsKey(item.ctx.sdk.scope, session.projectID)
-          const requests = sessionRequests(item.ctx, session.id, true, settings.permissions.autoApproves(project))
+          const requests = sessionRequests(item.ctx, session.id, settings.permissions.autoApproves(project))
           const value = status(session, requests)
 
           return {

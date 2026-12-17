@@ -377,7 +377,7 @@ function createServerController(
       unique,
       // Server history is shared across clients; only an explicit local hide excludes a project.
       visible: createMemo(() => {
-        const hidden = new Set(projects.hidden())
+        const hidden = new Set(projects.closed())
         const paths = new Set(list().flatMap((project) => (hidden.has(project.id) ? [pathKey(project.worktree)] : [])))
         return unique().filter((project) => !paths.has(pathKey(project.worktree)))
       }),
@@ -389,6 +389,7 @@ function createServerController(
       last: () => list().find((project) => project.id === projects.last()),
       // Marks the project of a directory as used from this client, and as the last one.
       touch,
+      closed: () => projects.closed(),
       // Removes a project from this client's used projects until it is used again; the server keeps it.
       hide(project: Pick<Project, "worktree">) {
         const key = pathKey(project.worktree)

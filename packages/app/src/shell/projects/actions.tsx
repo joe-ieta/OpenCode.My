@@ -207,7 +207,7 @@ export function createProjectActions() {
       const ctx = global.serverCtx(ServerConnection.key(conn))
 
       if (!ctx) return
-      ctx.projects.hide(project)
+      sessions.closeProject(ServerConnection.key(conn), project)
       showToast({
         title: language.t("sidebar.project.closed", { project: displayName(project) }),
         actions: [

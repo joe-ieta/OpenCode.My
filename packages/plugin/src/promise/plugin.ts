@@ -36,8 +36,8 @@ export interface Context {
   readonly event: EventDomain
   readonly experimental: {
     readonly terminal: Pick<OpenCodeClient["experimental"]["persistentPty"], "read">
-    /** Stateless generation with a model and a prompt: no session, history or tools. Text tests and video jobs are server-only for now. */
-    readonly generate: Omit<ExperimentalGenerateApi, "testText" | "video">
+    /** Stateless generation with a model and a prompt: no session, history or tools. Text tests, video jobs and streamed speech are server-only for now. */
+    readonly generate: Omit<ExperimentalGenerateApi, "testText" | "video" | "speech">
     readonly artifact: ExperimentalArtifactDomain
     /** Create, list and delete automations. Creation fails while automations are off where they would run. */
     readonly automation: Pick<OpenCodeClient["experimental"]["automation"], "create" | "list" | "delete">

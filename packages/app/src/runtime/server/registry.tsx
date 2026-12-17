@@ -39,7 +39,7 @@ export function serverLabel(conn: ServerConnection.Any, current?: { hostname?: s
   return serverName(conn)
 }
 
-// Project data comes from the server; this keeps local usage, explicit hides and the last used project.
+// Project data comes from the server; this keeps which projects this client has used and the last one.
 export function createServerProjects(input: {
   scope: () => ServerScope
   store: Store<StoredState>
@@ -47,18 +47,23 @@ export function createServerProjects(input: {
 }) {
   const used = () => input.store.usedProjectIDs[input.scope()] ?? []
 
+  const closed = () => input.store.closedProjectIDs[input.scope()] ?? []
+
   const use = (projectIDs: string[]) => {
     const current = used()
     const next = [...new Set([...current, ...projectIDs])]
 
-    if (next.length !== current.length) input.setStore("usedProjectIDs", input.scope(), next)
-    input.setStore(
-      "hiddenProjectIDs",
-      input.scope(),
-      hidden().filter((id) => !projectIDs.includes(id)),
-    )
+    batch(() => {
+      if (next.length !== current.length) input.setStore("usedProjectIDs", input.scope(), next)
+
+      if (closed().some((id) => projectIDs.includes(id)))
+        input.setStore(
+          "closedProjectIDs",
+          input.scope(),
+          closed().filter((id) => !projectIDs.includes(id)),
+        )
+    })
   }
-  const hidden = () => input.store.hiddenProjectIDs[input.scope()] ?? []
 
   return {
     last() {
@@ -71,15 +76,17 @@ export function createServerProjects(input: {
       })
     },
     used,
-    hidden,
     use,
+    closed,
     hide(projectIDs: string[]) {
-      input.setStore("hiddenProjectIDs", input.scope(), [...new Set([...hidden(), ...projectIDs])])
-      input.setStore(
-        "usedProjectIDs",
-        input.scope(),
-        used().filter((id) => !projectIDs.includes(id)),
-      )
+      batch(() => {
+        input.setStore(
+          "usedProjectIDs",
+          input.scope(),
+          used().filter((id) => !projectIDs.includes(id)),
+        )
+        input.setStore("closedProjectIDs", input.scope(), [...new Set([...closed(), ...projectIDs])])
+      })
     },
     /** Directories an older build listed for this server, until `migrate` consumes them. */
     legacy() {
@@ -235,15 +242,7 @@ export const { use: useServers, provider: ServersProvider } = createSimpleContex
         previousKey: "server.v3",
       },
       ServerState,
-      {
-        list: [],
-        hidden: {},
-        lastProjectID: {},
-        usedProjectIDs: {},
-        hiddenProjectIDs: {},
-        hostnames: {},
-        projects: {},
-      },
+      { list: [], hidden: {}, lastProjectID: {}, usedProjectIDs: {}, closedProjectIDs: {}, hostnames: {}, projects: {} },
     )
 
     const language = useLanguage()

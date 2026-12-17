@@ -12,27 +12,23 @@ fn hello_example() -> PathBuf {
     cli_rs_root().join("crates").join("plugin").join("examples").join("script").join("hello")
 }
 
-fn find_repo_tsc() -> PathBuf {
+/// The client with the repository's `node_modules/.bin` first on `PATH`, so it finds `tsc` there as on a user's machine.
+fn cli() -> Command {
     let root = cli_rs_root();
-    let names: &[&str] = if cfg!(windows) { &["tsc.exe", "tsc.cmd"] } else { &["tsc"] };
-    for base in [root.as_path(), root.parent().unwrap().parent().unwrap()] {
-        let bin = base.join("node_modules").join(".bin");
-        for name in names {
-            let candidate = bin.join(name);
-            if candidate.is_file() {
-                return candidate;
-            }
-        }
-    }
-    PathBuf::from(names[names.len() - 1])
+    let bins =
+        [root.as_path(), root.parent().unwrap().parent().unwrap()].map(|base| base.join("node_modules").join(".bin"));
+    let client = Path::new(env!("CARGO_BIN_EXE_opencode-native"));
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    // Without the build directories cargo adds: on Windows they make `PATH` longer than `cmd.exe` reads, and `tsc.cmd`
+    // then finds no `node`.
+    let dirs = std::env::split_paths(&path).filter(|dir| !dir.starts_with(client.parent().unwrap()));
+    let mut command = Command::new(client);
+    command.env_remove("OPENCODE_TSC").env("PATH", std::env::join_paths(bins.into_iter().chain(dirs)).unwrap());
+    command
 }
 
 fn run_cli(args: &[&str]) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_opencode-native"))
-        .args(args)
-        .env("OPENCODE_TSC", find_repo_tsc())
-        .output()
-        .unwrap()
+    cli().args(args).output().unwrap()
 }
 
 #[test]
@@ -93,12 +89,8 @@ fn plugin_check_reports_errors_with_relative_paths() {
 
     // Run from an unrelated directory so `tsc` would otherwise print `../../../../tmp/.../init.js`.
     let caller = opencode_util::temp::tempdir().unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_opencode-native"))
-        .current_dir(caller.path())
-        .args(["plugin", "check", dir.path().to_str().unwrap()])
-        .env("OPENCODE_TSC", find_repo_tsc())
-        .output()
-        .unwrap();
+    let output =
+        cli().current_dir(caller.path()).args(["plugin", "check", dir.path().to_str().unwrap()]).output().unwrap();
     assert_eq!(output.status.code(), Some(1));
     let stderr = String::from_utf8_lossy(&output.stderr);
     for expected in ["sub/helper.js(2,14): error TS2322", "init.js(6,35): error TS2561", "'Intl'", "sesionID"] {

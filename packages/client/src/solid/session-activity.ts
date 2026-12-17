@@ -71,30 +71,43 @@ export function createSessionActivity(input: {
     }
   }
 
-  const work = () => {
+  const ancestors = (sessionID: string) => {
+    const result: string[] = []
+    const seen = new Set([sessionID])
+    let parent = input.session(sessionID)?.parentID
+    while (parent && !seen.has(parent)) {
+      seen.add(parent)
+      result.push(parent)
+      parent = input.session(parent)?.parentID
+    }
+    return result
+  }
+
+  // Background work without the execution index: callers that already track a session's own status avoid subscribing to
+  // every active session just to observe shells and jobs.
+  const background = () => {
     const items = new Map<string, Work>(state.work.map((item) => [item.id, item]))
-    const executing: Omit<Work, "ancestors">[] = input.executing().map((id) => {
+    ;(input.observed?.() ?? []).forEach((item) => {
+      if (items.has(item.id)) return
+      items.set(item.id, { ...item, ancestors: ancestors(item.sessionID) })
+    })
+    return [...items.values()]
+  }
+
+  const work = () => {
+    const items = new Map<string, Work>(background().map((item) => [item.id, item]))
+    input.executing().forEach((id) => {
+      const itemID = `session:${id}`
+      if (items.has(itemID)) return
       const session = input.session(id)
-      return {
-        id: `session:${id}`,
+      items.set(itemID, {
+        id: itemID,
         sessionID: id,
         kind: session?.parentID ? "subagent" : "model",
         title: session?.title,
         startedAt: session?.time.busy ?? 0,
-      }
-    })
-    // Location events and lists still expose known shells when the global endpoint is unavailable.
-    ;[...(input.observed?.() ?? []), ...executing].forEach((item) => {
-      if (items.has(item.id)) return
-      const ancestors: string[] = []
-      const seen = new Set([item.sessionID])
-      let parent = input.session(item.sessionID)?.parentID
-      while (parent && !seen.has(parent)) {
-        seen.add(parent)
-        ancestors.push(parent)
-        parent = input.session(parent)?.parentID
-      }
-      items.set(item.id, { ...item, ancestors })
+        ancestors: ancestors(id),
+      })
     })
     return [...items.values()]
   }
@@ -118,6 +131,8 @@ export function createSessionActivity(input: {
     list,
     active: () => [...new Set(work().flatMap((item) => [item.sessionID, ...item.ancestors]))],
     busy: (id: string, family = false) => list(id, family).length > 0,
+    backgroundBusy: (id: string, family = false) =>
+      background().some((item) => item.sessionID === id || (family && item.ancestors.includes(id))),
     since(id: string, family = false) {
       const starts = list(id, family)
         .map((item) => item.startedAt)

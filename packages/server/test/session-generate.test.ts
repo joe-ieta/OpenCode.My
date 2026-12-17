@@ -1,6 +1,6 @@
 import { expect } from "bun:test"
-import { LanguageModel } from "../../ai/src/effect"
-import { OpenAIChat } from "../../ai/src/protocols/openai-chat"
+import { ChatCompletions } from "../../ai/src/apis"
+import { languageModel } from "../../ai/test/lib/model"
 import { TestAI, TestLLM } from "../../ai/src/testing"
 import { aiClient } from "@opencode/core/effect/app-node-platform"
 import { Session } from "@opencode/core/session"
@@ -16,12 +16,12 @@ import { pluginsLoaded } from "./fixture/routes"
 it.live("overrides the generation model through HTTP without changing the Session model or messages", () =>
   Effect.gen(function* () {
     const directory = yield* tmpdirScoped()
-    const llm = yield* TestLLM.Test.pipe(Effect.provide(TestLLM.testLayer()))
+    const llm = yield* TestLLM.Test.pipe(Effect.provide(TestLLM.layer()))
     const models = ["main", "side"].map((id) =>
-      SessionRunnerModel.resolved(LanguageModel.make({
+      SessionRunnerModel.resolved(languageModel({
         id,
         provider: "test",
-        api: OpenAIChat.api.with({ baseURL: "https://api.openai.com/v1", metadataKey: "openai" }),
+        api: ChatCompletions.with({ baseURL: "https://api.openai.com/v1", metadataKey: "openai" }),
       }), {
         capabilities: { tools: true, input: ["text"], output: ["text"] },
         cost: [],
@@ -78,12 +78,12 @@ it.live("overrides the generation model through HTTP without changing the Sessio
 it.live("streams generation over SSE without changing the Session model or messages", () =>
   Effect.gen(function* () {
     const directory = yield* tmpdirScoped()
-    const llm = yield* TestLLM.Test.pipe(Effect.provide(TestLLM.testLayer()))
+    const llm = yield* TestLLM.Test.pipe(Effect.provide(TestLLM.layer()))
     const models = ["main", "side"].map((id) =>
-      SessionRunnerModel.resolved(LanguageModel.make({
+      SessionRunnerModel.resolved(languageModel({
         id,
         provider: "test",
-        api: OpenAIChat.api.with({ baseURL: "https://api.openai.com/v1", metadataKey: "openai" }),
+        api: ChatCompletions.with({ baseURL: "https://api.openai.com/v1", metadataKey: "openai" }),
       }), {
         capabilities: { tools: true, input: ["text"], output: ["text"] },
         cost: [],

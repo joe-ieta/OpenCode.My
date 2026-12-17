@@ -209,6 +209,8 @@ export interface MockServerConfig {
   onBackground?: (input: { sessionID: string }) => void
   // Serves `/api/experimental/automation*`; defaults to an empty list.
   automations?: AutomationInfo[]
+  // Serves `/api/experimental/flag`; every flag is off unless named here.
+  flags?: Record<string, boolean>
   // Serves the session-scoped persistent PTY routes and their connect WebSockets (`e2e/utils/persistent-pty.ts`).
   // Without it, the server has a working daemon and no terminals; `capability: false` makes the routes answer 503.
   persistentPty?: MockPersistentPtyConfig
@@ -389,7 +391,7 @@ export async function mockOpenCodeServer(page: Page, config: MockServerConfig) {
         .finally(() => {
           pump.busy = false
         })
-    }, 50)
+    }, 5)
 
     page.on("close", () => clearInterval(timer))
   }
@@ -1113,6 +1115,8 @@ function mockHandlers(
               runCount: item.runCount + 1,
               lastRunAt: Date.now(),
               lastOutcome: "fired",
+              // Like the server, a shell command is still running when the request returns.
+              ...(item.action.type === "shell" && { running: true }),
               time: { ...item.time, updated: Date.now() },
             }
 

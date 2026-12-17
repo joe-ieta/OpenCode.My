@@ -273,7 +273,6 @@ export function RunningSessions(props: {
                   const requests = sessionRequests(
                     value.ctx,
                     value.id,
-                    false,
                     settings.permissions.autoApproves(projectSettingsKey(value.ctx.sdk.scope, session()?.projectID)),
                   )
 
