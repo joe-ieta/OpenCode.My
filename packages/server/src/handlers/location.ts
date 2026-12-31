@@ -1,5 +1,6 @@
 import { Location } from "@opencode/core/location"
 import { LocationServiceMap } from "@opencode/core/location-service-map"
+import { Project } from "@opencode/core/project"
 import { ServiceUnavailableError } from "@opencode/protocol/errors"
 import { Cause, Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
@@ -11,8 +12,15 @@ export const LocationHandler = HttpApiBuilder.group(Api, "server.location", (han
     return handlers
       .handle(
         "location.get",
-        Effect.fnUntraced(function* () {
+        Effect.fnUntraced(function* (ctx) {
           const location = yield* Location.Service
+          if (ctx.query.persist) {
+            const project = yield* Project.Service
+            const resolved = yield* project.resolve(location.directory, {
+              local: location.workspaceID === undefined,
+            })
+            yield* project.activate(resolved.id)
+          }
           return new Location.Info({
             directory: location.directory,
             project: location.project,

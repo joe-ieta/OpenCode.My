@@ -107,7 +107,7 @@ describe("Project.activate throttling", () => {
         const bus = yield* Bus.Service
         const sessionID = SessionID.make("ses_test123456")
         const messageID = SessionMessage.ID.make("msg_test123456")
-        expect(activateSpans()).toHaveLength(1)
+        expect(activateSpans()).toHaveLength(0)
 
         for (let i = 0; i < 10; i++) {
           yield* bus.publish(

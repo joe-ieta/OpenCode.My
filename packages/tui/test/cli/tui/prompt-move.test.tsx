@@ -50,8 +50,9 @@ test.each([
       { payload: { projectID: "proj_test", name: "fresh" }, directory: null },
     ])
     expect(fixture.data.location.info({ directory: created })?.project.canonical).toBe(clone)
+    // Home has no session project yet, so worktree creation registers its location before creating.
     expect(fixture.reads.locations.filter((directory) => directory === input.directory)).toHaveLength(
-      input.home ? 3 : 1,
+      input.home ? 4 : 1,
     )
     expect(fixture.reads.session).toBe(input.home ? 0 : 1)
     expect(fixture.moves).toEqual([])

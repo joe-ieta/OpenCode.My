@@ -35,7 +35,11 @@ export function usePromptMove(input: { projectID: () => string | undefined; sess
       const session = sessionID ? await resolveSession(sessionID) : undefined
       if (sessionID && !session) throw new Error("Unable to determine current session location")
       const location = session?.location ?? homeLocation()
-      if (!data.location.info(location)) await data.location.syncInfo(location)
+      if (session) {
+        if (!data.location.info(location)) await data.location.syncInfo(location)
+      } else {
+        await data.location.syncInfo(location, { persist: true })
+      }
       const project = data.location.info(location)?.project
       if (!project) throw new Error("Unable to determine current project")
       const result = await client.api.worktree.create({

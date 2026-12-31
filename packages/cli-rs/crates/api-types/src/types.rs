@@ -64,6 +64,7 @@ pub struct LocationQueryInput {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct LocationGetInput {
     pub location: Option<LocationQueryInput>,
+    pub persist: Option<bool>,
 }
 
 string_type!(AbsolutePath, "`AbsolutePath`");

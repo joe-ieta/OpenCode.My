@@ -139,8 +139,7 @@ async fn server_directory(client: &Client, directory: &str) -> error::Result<Str
     if let Ok(listed) = client.file_list(&FileListInput { location, path: None }).await {
         return Ok(listed.location.directory.0);
     }
-    let info =
-        client.location_get(&LocationGetInput { location: None }).await.map_err(|error| err!(error.error_message()))?;
+    let info = client.location_get(&LocationGetInput::default()).await.map_err(|error| err!(error.error_message()))?;
     Ok(info.directory.0)
 }
 

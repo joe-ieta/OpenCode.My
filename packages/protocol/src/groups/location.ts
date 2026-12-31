@@ -1,7 +1,14 @@
 import { Location } from "@opencode/schema/location"
-import { Context, Schema } from "effect"
+import { Context, Schema, SchemaGetter } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware, HttpApiSchema, OpenApi } from "effect/http-api"
 import { ServiceUnavailableError } from "../errors.js"
+
+const BooleanFromString = Schema.Literals(["true", "false"]).pipe(
+  Schema.decodeTo(Schema.Boolean, {
+    decode: SchemaGetter.transform((value) => value === "true"),
+    encode: SchemaGetter.transform((value): "true" | "false" => (value ? "true" : "false")),
+  }),
+)
 
 export const LocationQuery = Schema.Struct({
   location: Schema.optional(
@@ -13,6 +20,14 @@ export const LocationQuery = Schema.Struct({
       "Location to run the request in, sent as location[directory]. Omit to use the server's default location.",
   }),
 }).annotate({ identifier: "LocationQuery" })
+
+const LocationGetQuery = Schema.Struct({
+  ...LocationQuery.fields,
+  persist: BooleanFromString.pipe(Schema.optional).annotateKey({
+    description:
+      "Register the resolved directory as a Project when true. Resolving a Location never persists or unarchives a Project otherwise.",
+  }),
+}).annotate({ identifier: "LocationGetQuery" })
 
 export const locationQueryOpenApi = OpenApi.annotations({
   transform: (operation) => {
@@ -37,7 +52,7 @@ export const makeLocationGroup = <LocationId extends HttpApiMiddleware.AnyId, Lo
   HttpApiGroup.make("server.location")
     .add(
       HttpApiEndpoint.get("location.get", "/api/location", {
-        query: LocationQuery,
+        query: LocationGetQuery,
         success: Location.PublicInfo,
       })
         .middleware(locationMiddleware)
@@ -46,7 +61,8 @@ export const makeLocationGroup = <LocationId extends HttpApiMiddleware.AnyId, Lo
           OpenApi.annotations({
             identifier: "location.get",
             summary: "Get location",
-            description: "Resolve the requested location or the server default location.",
+            description:
+              "Resolve the requested location or the server default location. Pass persist=true to register the directory as a Project; reading a location never creates or unarchives one.",
           }),
         ),
     )

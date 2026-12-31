@@ -2240,6 +2240,50 @@ test("observes work outside the loaded location without changing execution statu
   }
 })
 
+test("omits an empty default directory from location reads", async () => {
+  const requests: string[] = []
+  const location = { directory: "/project", project: { id: "project", directory: "/project", canonical: "/project" } }
+  const api = OpenCode.make({
+    baseUrl: "http://opencode.local",
+    fetch: async (input, init) => {
+      const request = input instanceof Request ? input : new Request(input, init)
+      const path = new URL(request.url).pathname
+      requests.push(request.url)
+      if (path === "/api/session/active") return Response.json({})
+      if (path === "/api/experimental/session/activity") return Response.json({ data: [] })
+      if (path === "/api/project") return Response.json([])
+      if (path === "/api/location") return Response.json(location)
+      return Response.json({ location, data: { branch: { current: "main", default: "main" } } })
+    },
+  })
+  const listeners = new Set<Parameters<CreateDataInput["event"]["listen"]>[0]>()
+  const setup = createRoot((dispose) => ({
+    data: createData({
+      api: () => api,
+      directory: "",
+      event: {
+        on: () => () => {},
+        listen(handler) {
+          listeners.add(handler)
+          return () => listeners.delete(handler)
+        },
+      },
+    }),
+    dispose,
+  }))
+  try {
+    listeners.forEach((listener) =>
+      listener({ name: "server.connected", details: { type: "server.connected", data: {} } as OpenCodeEvent }),
+    )
+    await wait(() => requests.some((url) => new URL(url).pathname === "/api/location"))
+    const reads = requests.filter((url) => new URL(url).pathname === "/api/location")
+    expect(reads.length).toBeGreaterThan(0)
+    expect(reads.every((url) => !new URL(url).searchParams.has("location[directory]"))).toBe(true)
+  } finally {
+    setup.dispose()
+  }
+})
+
 function activityFixture(
   read: () => Response | Promise<Response>,
   sessions: SessionInfo[] = [],

@@ -259,7 +259,10 @@ fn text_of(value: &Value) -> error::Result<String> {
 }
 
 async fn location(client: &Client, directory: &str) -> Result<Value, ApiError> {
-    let input = LocationGetInput { location: Some(LocationQueryInput { directory: Some(directory.to_owned()) }) };
+    let input = LocationGetInput {
+        location: Some(LocationQueryInput { directory: Some(directory.to_owned()) }),
+        ..Default::default()
+    };
     client.json(Client::location_get_call(&input)?).await
 }
 

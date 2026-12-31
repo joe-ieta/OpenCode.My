@@ -344,7 +344,7 @@ function createWorkspaceMoveController(
 
     const project =
       server.data.location.info({ directory })?.project ??
-      (await server.client.location.get({ location: { directory } }, { signal })).project
+      (await server.client.location.get({ location: { directory }, persist: true }, { signal })).project
 
     const created = await server.client.worktree.create({ projectID: project.id, from: project.canonical }, { signal })
 

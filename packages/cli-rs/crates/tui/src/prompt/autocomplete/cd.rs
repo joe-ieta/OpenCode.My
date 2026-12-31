@@ -54,7 +54,10 @@ fn run(tui: &Tui, prompt: &Rc<Inner>, input: &str) {
         tui.toasts.show(ToastOptions::new(Variant::Error, error).title("Failed to change directory"));
     };
     let Some(session) = prompt.session.clone() else {
-        let input = LocationGetInput { location: Some(LocationQueryInput { directory: Some(directory) }) };
+        let input = LocationGetInput {
+            location: Some(LocationQueryInput { directory: Some(directory) }),
+            ..Default::default()
+        };
         tui.app.spawn(
             async move { client.location_get(&input).await },
             bind!(weak, |prompt, _, result| {

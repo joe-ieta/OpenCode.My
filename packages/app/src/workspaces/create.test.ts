@@ -69,11 +69,13 @@ describe("worktree creation", () => {
           branch: "clone-only",
         })
         expect(requests.find((request) => request.method === "POST")?.url).toBe("http://localhost:3000/api/worktree")
-        expect(
-          requests
-            .filter((request) => request.method === "GET")
-            .map((request) => new URL(request.url).searchParams.get("location[directory]")),
-        ).toEqual(input.cached ? ["/created"] : [input.directory, "/created"])
+        const gets = requests.filter((request) => request.method === "GET")
+        expect(gets.map((request) => new URL(request.url).searchParams.get("location[directory]"))).toEqual(
+          input.cached ? ["/created"] : [input.directory, "/created"],
+        )
+        expect(gets.map((request) => new URL(request.url).searchParams.get("persist"))).toEqual(
+          input.cached ? [null] : ["true", null],
+        )
         expect(data.location.info({ directory: "/created" })).toEqual({ directory: "/created", project })
         const count = requests.length
         await data.location.syncInfo({ directory: "/created" })

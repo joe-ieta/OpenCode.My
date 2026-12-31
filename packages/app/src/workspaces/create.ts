@@ -8,7 +8,9 @@ export async function createWorktree(input: {
   project?: LocationGetOutput["project"]
   branch?: string
 }) {
-  const project = input.project ?? (await input.api.location.get({ location: { directory: input.directory } })).project
+  const project =
+    input.project ??
+    (await input.api.location.get({ location: { directory: input.directory }, persist: true })).project
 
   const created = await input.api.worktree.create({
     projectID: project.id,

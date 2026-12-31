@@ -231,7 +231,7 @@ impl Fetch for Shells {
 
 impl Fetch for LocationRead {
     async fn fetch(self, remote: &Remote) -> Completion {
-        let input = LocationGetInput { location: self.location.query() };
+        let input = LocationGetInput { location: self.location.query(), ..Default::default() };
         Completion::Location(self, remote.client().location_get(&input).await.map_err(Error::new))
     }
 }

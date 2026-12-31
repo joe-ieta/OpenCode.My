@@ -324,6 +324,7 @@ impl Service {
             self.client
                 .location_get(&LocationGetInput {
                     location: Some(LocationQueryInput { directory: Some(cwd.to_owned()) }),
+                    ..Default::default()
                 })
                 .await,
         )?;

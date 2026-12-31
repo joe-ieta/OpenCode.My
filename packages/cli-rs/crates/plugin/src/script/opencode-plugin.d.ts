@@ -5857,6 +5857,7 @@ declare module "opencode:plugin" {
     location: {
       get: (input?: {
         location?: { directory?: string }
+        persist?: boolean
       }) => Promise<LocationPublicInfo>
       reload: (input?: {}) => Promise<void>
     }

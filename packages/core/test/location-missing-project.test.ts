@@ -47,7 +47,24 @@ describe("Location missing project persistence", () => {
       yield* Effect.promise(() => fs.mkdir(missing))
       const resolved = yield* load(missing)
       expect(resolved.project.canonical).toBe(missing)
-      expect((yield* projects.list({ archived: true })).some((item) => item.id === resolved.project.id)).toBe(true)
+      expect((yield* projects.list({ archived: true })).some((item) => item.id === resolved.project.id)).toBe(false)
+    }),
+  )
+
+  it.live("does not unarchive a project when its existing directory is resolved through Location", () =>
+    Effect.gen(function* () {
+      const dir = yield* tmpdirScoped()
+      const existing = AbsolutePath.make(path.join(dir.path, "existing-project"))
+      yield* Effect.promise(() => fs.mkdir(existing))
+      const db = (yield* Database.Service).db
+      const projects = yield* Project.Service
+      const created = yield* projects.resolve(existing)
+
+      yield* db.update(ProjectTable).set({ time_archived: 1 }).where(eq(ProjectTable.id, created.id)).run()
+
+      yield* load(existing)
+      const after = (yield* projects.list({ archived: true })).find((item) => item.id === created.id)
+      expect(after?.time.archived).toBe(1)
     }),
   )
 

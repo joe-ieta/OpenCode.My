@@ -601,7 +601,7 @@ export function make(options: ClientOptions) {
           {
             method: "GET",
             path: `/api/location`,
-            query: { location: input?.["location"] },
+            query: { location: input?.["location"], persist: input?.["persist"] },
             successStatus: 200,
             declaredStatuses: [400, 401, 404],
             empty: false,
