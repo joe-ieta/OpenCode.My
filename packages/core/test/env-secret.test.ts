@@ -14,6 +14,7 @@ import { Instructions } from "@opencode/core/instructions/index"
 import { Location } from "@opencode/core/location"
 import { Permission } from "@opencode/core/permission"
 import { PluginHooks } from "@opencode/core/plugin/hooks"
+import { Project } from "@opencode/core/project"
 import { ProjectSchema } from "@opencode/core/project/schema"
 import { ProjectTable, upsertProject } from "@opencode/core/project/sql"
 import { AbsolutePath } from "@opencode/core/schema"
@@ -266,6 +267,7 @@ describe("EnvSecret runtime integration", () => {
           EnvSecret.node,
           EnvSecretInstructions.node,
           Location.node,
+          Project.node,
           Flag.node,
           Config.node,
           Shell.node,
@@ -284,9 +286,13 @@ describe("EnvSecret runtime integration", () => {
       yield* Effect.gen(function* () {
         const secrets = yield* EnvSecret.Service
         const location = yield* Location.Service
+        const projects = yield* Project.Service
         const shell = yield* Shell.Service
         const secretInst = yield* EnvSecretInstructions.Service
         const tools = yield* Tool.Service
+
+        // Location reads no longer persist a Project; EnvSecret stores project-scoped rows against an explicit one.
+        yield* projects.resolve(location.directory)
 
         const initialInst = yield* Instructions.read(yield* secretInst.load())
         expect(initialInst.find((item) => item.key === "core/secrets")?.value).toEqual(Instructions.removed)
@@ -454,6 +460,7 @@ describe("EnvSecret runtime integration", () => {
           EnvSecret.node,
           EnvSecretInstructions.node,
           Location.node,
+          Project.node,
           Flag.node,
           Config.node,
           Shell.node,
@@ -471,9 +478,13 @@ describe("EnvSecret runtime integration", () => {
       yield* Effect.gen(function* () {
         const secrets = yield* EnvSecret.Service
         const location = yield* Location.Service
+        const projects = yield* Project.Service
         const shell = yield* Shell.Service
         const secretInst = yield* EnvSecretInstructions.Service
         const tools = yield* Tool.Service
+
+        // Location reads no longer persist a Project; EnvSecret stores project-scoped rows against an explicit one.
+        yield* projects.resolve(location.directory)
 
         yield* secrets.set({
           name: EnvSecret.Name.make("HIDDEN_SECRET_KEY"),
