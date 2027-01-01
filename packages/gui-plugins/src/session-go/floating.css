@@ -6,8 +6,11 @@
 }
 
 [data-component="session-go-fab"] .session-go-fab-button {
-  width: 32px;
+  width: auto;
+  min-width: 32px;
   height: 32px;
+  padding: 0 8px;
+  gap: 4px;
   border-radius: 9999px;
   box-shadow: var(--v2-elevation-floating);
   transition:
@@ -25,6 +28,13 @@
 [data-component="session-go-fab"] .session-go-fab-button [data-slot="icon-svg"] {
   width: 16px;
   height: 16px;
+}
+
+[data-component="session-go-fab"] .session-go-fab-button [data-slot="session-go-fab-count"] {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: var(--line-height-compact);
+  font-variant-numeric: tabular-nums;
 }
 
 /* The turn rail lists one equal segment per turn; the buttons at either end step the selection. */
