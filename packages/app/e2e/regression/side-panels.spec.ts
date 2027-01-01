@@ -376,6 +376,7 @@ test("Session Go is enabled for a fresh profile", async ({ page }) => {
 
   await expect(page.getByRole("button", { name: "Open Session Go", exact: true })).toBeVisible()
   await expect(page.locator('[data-component="session-go-fab"]')).toBeVisible()
+  await expect(page.locator('[data-component="session-go-fab"] [data-slot="session-go-fab-count"]')).toHaveText("0")
 })
 
 test("Session Go answers through the original endpoint when the server does not advertise streaming", async ({
@@ -1022,6 +1023,7 @@ test("Session Go navigates to a turn from the floating timeline rail", async ({ 
   })
 
   const fabButton = page.locator('[data-component="session-go-fab"]').getByRole("button")
+  await expect(page.locator('[data-component="session-go-fab"] [data-slot="session-go-fab-count"]')).toHaveText("12")
   await fabButton.hover()
   const fabHint = page.getByRole("tooltip")
   const fabTurns = fabHint.locator('[data-slot="fab-turn"]')

@@ -7,6 +7,7 @@ import { Dialog } from "@opencode/ui/dialog"
 import { Loader } from "@opencode/ui/loader"
 import {
   Command,
+  createKeyed,
   MenuItem,
   SettingsPage,
   Slot,
@@ -120,7 +121,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
 
     onCleanup(() => dispatchChat({ type: "disposed" }))
     const [viewport, setViewport] = createSignal({ width: window.innerWidth, height: window.innerHeight })
-    const [position, setPosition] = createSignal<{ top: number; left: number }>()
+    const [position, setPosition] = createSignal<{ top: number; right: number }>()
     const [opened, setOpened] = createSignal(false)
     const [mounted, setMounted] = createSignal(false)
     const [openToken, setOpenToken] = createSignal(0)
@@ -136,10 +137,16 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
       return id ? recentTurns(props.session.server.data.session.message.list(id), 3) : []
     })
 
-    const total = () => {
+    const turnCount = () => {
       const value = turnTotal()
 
-      return value?.sessionID === props.session.id && value.count > 0 ? value.count : undefined
+      return value?.sessionID === props.session.id ? value.count : undefined
+    }
+
+    const total = () => {
+      const count = turnCount()
+
+      return count !== undefined && count > 0 ? count : undefined
     }
 
     const loadTotal = () => {
@@ -160,9 +167,24 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
 
     onCleanup(() => turnTotalController?.abort())
 
+    // Show the session's total turn count on the floating button, refreshing when the session or its messages change.
+    createKeyed(
+      () => {
+        const id = props.session.id
+
+        if (!id) return undefined
+
+        return `${id}\n${props.session.server.data.session.message.list(id).length}`
+      },
+      (key) => {
+        if (key !== undefined) loadTotal()
+      },
+    )
+
     const showHint = () => {
       setHintOpen(true)
-      loadTotal()
+
+      if (turnTotal()?.sessionID !== props.session.id) loadTotal()
     }
 
     const hintTitle = () => {
@@ -210,7 +232,10 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
       }
 
       const size = 32
-      setPosition({ top: Math.round(anchor.top - size - 8), left: Math.round(rect.right - size) })
+      setPosition({
+        top: Math.round(anchor.top - size - 8),
+        right: Math.max(0, Math.round(window.innerWidth - rect.right)),
+      })
     }
 
     const settle = (remaining: number) => {
@@ -347,13 +372,14 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
 
       if (!current) return undefined
       const size = viewport()
+      const rightEdge = size.width - current.right
       const height = Math.max(240, Math.min(640, size.height - 32, current.top - 16))
       const width = Math.min(440, Math.max(280, size.width - 24))
 
       return floatingLayout(
         dock ?? {
           top: Math.max(8, current.top - height - 8),
-          left: size.width - Math.max(12, size.width - (current.left + 32)) - width,
+          left: size.width - Math.max(12, size.width - rightEdge) - width,
           width,
           height,
         },
@@ -384,7 +410,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
                 ref={(element) => (fab = element)}
                 data-component="session-go-fab"
                 data-opened={opened() ? "" : undefined}
-                style={{ position: "fixed", top: position().top + "px", left: position().left + "px" }}
+                style={{ position: "fixed", top: position().top + "px", right: position().right + "px" }}
                 onPointerEnter={showHint}
                 onPointerLeave={() => setHintOpen(false)}
                 onFocusIn={showHint}
@@ -426,7 +452,14 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
                     class="session-go-fab-button"
                     aria-label={label()}
                     aria-pressed={opened()}
-                    icon={<Icon name="checklist" />}
+                    icon={
+                      <>
+                        <Icon name="checklist" />
+                        <Show when={turnCount() !== undefined}>
+                          <span data-slot="session-go-fab-count">{turnCount()}</span>
+                        </Show>
+                      </>
+                    }
                     onClick={toggle}
                   />
                 </Tooltip>
