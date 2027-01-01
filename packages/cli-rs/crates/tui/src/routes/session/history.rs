@@ -195,6 +195,7 @@ pub async fn page(
         cursor: cursor.map(|(cursor, _)| cursor),
         r#type: kind,
         order: None,
+        count: None,
     };
     let page = pages.page(input).await?;
     let next = if asc { page.cursor.previous } else { page.cursor.next };
@@ -242,6 +243,7 @@ mod tests {
             std::future::ready(Ok(MessageListOutput {
                 data,
                 cursor: SessionMessagesResponseCursor { previous: None, next: Some(next) },
+                count: None,
             }))
         }
     }

@@ -32,7 +32,9 @@ it.live("gates env secrets behind experimental.env_secrets and supports write-on
     })
     const api = client(handler)
 
-    const location = yield* Effect.promise(() => api.location.get({ location: { directory: projectDir } }))
+    const location = yield* Effect.promise(() =>
+      api.location.get({ location: { directory: projectDir }, persist: true }),
+    )
     const projectID = location.project.id
 
     const globalValue = "sk_global_top_secret_1234"

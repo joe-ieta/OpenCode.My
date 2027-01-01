@@ -331,6 +331,7 @@ function createServerController(
 
   function touch(directory: string) {
     const project = forDirectory(directory)
+
     if (!project) return
     // A hidden path can have several historical IDs; reopening it restores all of them together.
     projects.use(
@@ -344,7 +345,7 @@ function createServerController(
   // Resolving a directory registers its project on the server and makes it this client's last used one.
   function add(directory: string) {
     return sdk.api.location
-      .get({ location: { directory } })
+      .get({ location: { directory }, persist: true })
       .then(async (location) => {
         await sync.project.refresh()
         // Register the selected clone in the project's directory inventory before
@@ -379,6 +380,7 @@ function createServerController(
       visible: createMemo(() => {
         const hidden = new Set(projects.closed())
         const paths = new Set(list().flatMap((project) => (hidden.has(project.id) ? [pathKey(project.worktree)] : [])))
+
         return unique().filter((project) => !paths.has(pathKey(project.worktree)))
       }),
       used,

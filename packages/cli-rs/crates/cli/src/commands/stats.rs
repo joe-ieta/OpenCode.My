@@ -37,7 +37,7 @@ fn stats(context: &Context, args: &StatsArgs) -> error::Result<()> {
         let project = match args.project.as_deref() {
             Some(".") => {
                 let location = async {
-                    let input = LocationGetInput { location: Some(here()?) };
+                    let input = LocationGetInput { location: Some(here()?), ..Default::default() };
                     Ok(server.client.json::<Value>(Client::location_get_call(&input)?).await?)
                 };
                 request(url, location).await?["project"]["id"].as_str().map(ProjectID::from)

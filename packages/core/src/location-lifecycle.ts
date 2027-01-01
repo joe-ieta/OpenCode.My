@@ -44,7 +44,6 @@ const layer = Layer.effect(
     const self = LocationServiceMap.canonical(
       Location.Ref.make({ directory: location.directory, workspaceID: location.workspaceID }),
     )
-    yield* project.activate(location.project.id)
     const unsubscribe = yield* bus.listen((event) => {
       if (!event.location || !durableSessionEventTypes.has(event.type)) return Effect.void
       const ref = LocationServiceMap.canonical(event.location)

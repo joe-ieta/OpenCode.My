@@ -22,14 +22,12 @@ const layer = (ref: Ref) =>
   Layer.effect(
     Service,
     Effect.gen(function* () {
-      const fs = yield* FSUtil.Service
       const project = yield* Project.Service
       const host = yield* EnvironmentHost.Service
       const local = ref.workspaceID === undefined && host.available
-      // Location.node builds alongside FileSystem.node, so avoid creating or unarchiving
-      // a Project row for a local path that FileSystem.node is about to reject.
-      const persist = ref.workspaceID !== undefined || (local && (yield* fs.isDir(ref.directory)))
-      const resolved = yield* project.resolve(ref.directory, { persist, local })
+      // Reading or browsing a Location never creates, unarchives, or announces a Project row.
+      // Explicit actions such as adding a project or creating a Session persist it instead.
+      const resolved = yield* project.resolve(ref.directory, { persist: false, local })
       return Service.of({
         directory: ref.directory,
         workspaceID: ref.workspaceID,

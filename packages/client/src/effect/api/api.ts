@@ -75,7 +75,10 @@ export interface ServerApi<E = never> {
   readonly connect: ServerConnectOperation<E>
 }
 
-export type LocationGetInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
+export type LocationGetInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly persist?: boolean | undefined
+}
 export type LocationGetOutput = Location.PublicInfo
 export type LocationGetOperation<E = never> = (input?: LocationGetInput) => Effect.Effect<LocationGetOutput, E>
 

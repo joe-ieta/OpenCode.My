@@ -134,7 +134,10 @@ impl Workspaces {
         let project = self.props.project_id.clone();
         tui.app.spawn(
             async move {
-                let input = LocationGetInput { location: Some(LocationQueryInput { directory: Some(directory) }) };
+                let input = LocationGetInput {
+                    location: Some(LocationQueryInput { directory: Some(directory) }),
+                    ..Default::default()
+                };
                 client
                     .location_get(&input)
                     .await

@@ -190,6 +190,16 @@
             "style": "deepObject",
             "explode": true,
             "description": "Location to run the request in, sent as location[directory]. Omit to use the server's default location."
+          },
+          {
+            "name": "persist",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["true", "false"]
+            },
+            "required": false,
+            "description": "Register the resolved directory as a Project when true. Resolving a Location never persists or unarchives a Project otherwise."
           }
         ],
         "security": [],
@@ -235,7 +245,7 @@
             }
           }
         },
-        "description": "Resolve the requested location or the server default location.",
+        "description": "Resolve the requested location or the server default location. Pass persist=true to register the directory as a Project; reading a location never creates or unarchives one.",
         "summary": "Get location"
       }
     },

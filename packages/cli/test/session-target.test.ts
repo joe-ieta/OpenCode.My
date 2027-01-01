@@ -141,10 +141,11 @@ describe("session target resolver", () => {
 
   test("creates a worktree from the caller's checkout", async () => {
     const client = OpenCode.make({ baseUrl: "https://opencode.test" })
-    spyOn(client.location, "get").mockResolvedValue(location("/project"))
+    const get = spyOn(client.location, "get").mockResolvedValue(location("/project"))
     const create = spyOn(client.worktree, "create").mockResolvedValue({ directory: "/worktrees/pr-12" })
 
     const result = await createWorktreeLocation({ client, location: { directory: "/project" }, name: "pr-12" })
+    expect(get).toHaveBeenCalledWith({ location: { directory: "/project" }, persist: true })
     expect(create).toHaveBeenCalledWith({ projectID: "project", from: "/project", name: "pr-12" })
     expect(result).toEqual({ root: "/worktrees/pr-12", directory: "/worktrees/pr-12" })
   })

@@ -2,7 +2,10 @@
 
 ## GET /api/location
 
-Resolve the requested location or the server default location.
+Resolve the requested location or the server default location. Pass persist=true to register the directory as a Project; reading a location never creates or unarchives one.
+
+Parameters:
+- `persist?: "true" | "false"` Register the resolved directory as a Project when true. Resolving a Location never persists or unarchives a Project otherwise.
 
 Returns: `Location.PublicInfo`
 

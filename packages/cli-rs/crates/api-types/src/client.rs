@@ -28,6 +28,9 @@ pub fn location_get(input: &LocationGetInput) -> Call<LocationGetOutput> {
     if let Some(value) = &input.location {
         call.query("location", value);
     }
+    if let Some(value) = &input.persist {
+        call.query("persist", value);
+    }
     call
 }
 
@@ -2680,9 +2683,13 @@ pub fn probe(name: &str, input: &serde_json::Value) -> Option<Result<Call<serde_
         "server.info" => Some((|| Ok(server_info().cast()))()),
         "server.pair" => Some((|| Ok(server_pair().cast()))()),
         "server.connect" => Some((|| Ok(server_connect(&ServerConnectInput { code: field(input, "code")? }).cast()))()),
-        "location.get" => {
-            Some((|| Ok(location_get(&LocationGetInput { location: field(input, "location")? }).cast()))())
-        }
+        "location.get" => Some((|| {
+            Ok(location_get(&LocationGetInput {
+                location: field(input, "location")?,
+                persist: field(input, "persist")?,
+            })
+            .cast())
+        })()),
         "location.reload" => Some((|| Ok(location_reload().cast()))()),
         "agent.list" => Some((|| Ok(agent_list(&AgentListInput { location: field(input, "location")? }).cast()))()),
         "agent.get" => Some((|| {

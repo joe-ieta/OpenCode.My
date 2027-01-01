@@ -12,8 +12,8 @@ use tokio_util::sync::CancellationToken;
 
 use super::{Data, Remote, Task, Tasks};
 use crate::core::{
-    Asks, CatalogRead, Completion, Effect, Head, Info, Jobs, List, LocationRead, MessageRead, Projects, Restore, Shells,
-    Ticket,
+    Asks, CatalogRead, Completion, Effect, Head, Info, Jobs, List, LocationRead, MessageRead, Projects, Restore,
+    Shells, Ticket,
 };
 use crate::forms::GLOBAL;
 use crate::inbox::Admission;
@@ -231,7 +231,7 @@ impl Fetch for Shells {
 
 impl Fetch for LocationRead {
     async fn fetch(self, remote: &Remote) -> Completion {
-        let input = LocationGetInput { location: self.location.query() };
+        let input = LocationGetInput { location: self.location.query(), ..Default::default() };
         Completion::Location(self, remote.client().location_get(&input).await.map_err(Error::new))
     }
 }

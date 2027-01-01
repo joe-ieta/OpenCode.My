@@ -178,7 +178,7 @@ function isCatalogEvent(type: string): type is CatalogEvent {
 }
 
 function locationQuery(ref: LocationRef) {
-  return { directory: ref.directory }
+  return { directory: ref.directory || undefined }
 }
 
 function optimisticFiles(files: SessionPromptInput["files"]) {
@@ -1773,7 +1773,7 @@ export function createData(config: CreateDataInput) {
       .experimental.flag.get({ location })
       .catch((error) => {
         if (!missingEndpoint(error)) throw error
-        return { location: { directory: location.directory }, data: {} }
+        return { location: { directory: location.directory ?? "" }, data: {} }
       }),
   )
   const flags = {
@@ -2538,10 +2538,13 @@ export function createData(config: CreateDataInput) {
       default() {
         return defaultLocation()
       },
-      syncInfo(ref?: LocationRef) {
+      syncInfo(ref?: LocationRef, options?: { persist?: boolean }) {
         const current = ref ?? defaultLocation()
-        return sync.run(`location:${locationKey(current)}`, async () => {
-          const location = await api().location.get({ location: locationQuery(current) })
+        const load = async () => {
+          const location = await api().location.get({
+            location: locationQuery(current),
+            ...(options?.persist ? { persist: true } : {}),
+          })
           const key = locationKey(location)
           if (!store.location[key]) setStore("location", key, {})
           setStore("location", key, "info", location)
@@ -2549,7 +2552,9 @@ export function createData(config: CreateDataInput) {
           if (!ref) {
             setDefaultLocation({ directory: location.directory })
           }
-        })
+        }
+        if (options?.persist) return load()
+        return sync.run(`location:${locationKey(current)}`, load)
       },
       async sync(ref?: LocationRef) {
         await result.location.syncInfo(ref)
@@ -2597,7 +2602,7 @@ export function createData(config: CreateDataInput) {
       agent: locationResource("agent", (location) => api().agent.list({ location })),
       command: locationResource("command", (location) => api().command.list({ location })),
       config: locationResource("config", async (location) => ({
-        location: { directory: location.directory },
+        location: { directory: location.directory ?? "" },
         data: await api().config.get({ location }),
       })),
       integration: locationResource("integration", (location) => api().integration.list({ location })),

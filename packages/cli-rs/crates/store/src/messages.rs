@@ -1797,6 +1797,7 @@ mod tests {
             SessionMessagesResponse {
                 data,
                 cursor: SessionMessagesResponseCursor { next: Some(Some("c".into())), previous: None },
+                count: None,
             }
         };
         let home = state.begin_window(&session, &Window::First, None).unwrap();

@@ -85,9 +85,11 @@ async fn live_reads_decode() {
     if let Some(session) = sessions.first() {
         let directory = session.location.directory.to_string();
         let location = || Some(LocationQueryInput { directory: Some(directory.clone()) });
-        report.check("location.get", client.location_get(&LocationGetInput { location: location() }).await, |_| {
-            directory.clone()
-        });
+        report.check(
+            "location.get",
+            client.location_get(&LocationGetInput { location: location(), ..Default::default() }).await,
+            |_| directory.clone(),
+        );
         report.check("agent.list", client.agent_list(&AgentListInput { location: location() }).await, count);
         report.check(
             "model.list",

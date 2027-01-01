@@ -139,7 +139,7 @@ export async function createWorktreeLocation(input: {
   name?: string
   signal?: AbortSignal
 }) {
-  const base = await resolveLocation(input.client, input.location, input.signal)
+  const base = await resolveLocation(input.client, input.location, input.signal, true)
   const created = await input.client.worktree
     .create(
       { projectID: base.project.id, from: base.project.directory, name: input.name },
@@ -188,10 +188,15 @@ async function latestSession(
   return latestSession(client, location, page.cursor.next, signal)
 }
 
-function resolveLocation(client: OpenCodeClient, location?: { directory?: string }, signal?: AbortSignal) {
-  if (!location && !signal) return client.location.get()
-  if (!location) return client.location.get(undefined, { signal })
-  return client.location.get({ location }, ...requestOptions(signal))
+function resolveLocation(
+  client: OpenCodeClient,
+  location?: { directory?: string },
+  signal?: AbortSignal,
+  persist = false,
+) {
+  const input = location ? { location, ...(persist ? { persist } : {}) } : persist ? { persist } : undefined
+  if (!signal) return client.location.get(input)
+  return client.location.get(input, { signal })
 }
 
 function requestOptions(signal?: AbortSignal): [] | [{ signal: AbortSignal }] {

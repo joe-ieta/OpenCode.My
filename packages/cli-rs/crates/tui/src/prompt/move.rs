@@ -225,7 +225,10 @@ fn resolve_home(tui: &Tui, prompt: &Rc<Inner>) {
         return;
     }
     let client = tui.data.client().clone();
-    let input = LocationGetInput { location: Some(LocationQueryInput { directory: Some(home.directory) }) };
+    let input = LocationGetInput {
+        location: Some(LocationQueryInput { directory: Some(home.directory) }),
+        ..Default::default()
+    };
     tui.app.spawn(
         async move { client.location_get(&input).await.ok().map(|info| info.project.id) },
         bind!(prompt.this, |prompt, _, project| {
@@ -308,6 +311,7 @@ fn create(tui: &Tui, prompt: &Rc<Inner>, name: String, then: impl FnOnce(&Tui, &
     staging.set_progress(prompt, Some("Creating worktree"));
     let session = prompt.session_info(tui);
     let lost = prompt.session.is_some() && session.is_none();
+    let home = session.is_none();
     let location = session.map_or_else(|| home_location(tui, prompt), |session| Location::from(&session.location));
     let remote = tui.data.remote();
     tui.app.spawn(
@@ -315,23 +319,34 @@ fn create(tui: &Tui, prompt: &Rc<Inner>, name: String, then: impl FnOnce(&Tui, &
             if lost {
                 return Err("Unable to determine current session location".to_owned());
             }
-            let at = location.clone();
-            let info = remote.call(move |data| {
-                let known = data.read(|state| state.location(Some(&at)).is_some_and(|d| d.info.is_some()));
-                (!known).then(|| data.location_sync_info(Some(&at)))
-            });
-            if let Some(info) = info.await.map_err(|error| error.tui_message())? {
-                info.await.map_err(|error| error.tui_message())?;
-            }
-            let project = remote.call(move |data| {
-                data.read(|state| {
-                    state.location(Some(&location)).and_then(|d| d.info.as_ref()).map(|info| info.project.id.clone())
-                })
-            });
-            let project = project
-                .await
-                .map_err(|error| error.tui_message())?
-                .ok_or_else(|| "Unable to determine current project".to_owned())?;
+            let project = if home {
+                let input = LocationGetInput {
+                    location: Some(LocationQueryInput { directory: Some(location.directory.clone()) }),
+                    persist: Some(true),
+                };
+                remote.client().location_get(&input).await.map_err(|error| error.tui_message())?.project.id
+            } else {
+                let at = location.clone();
+                let info = remote.call(move |data| {
+                    let known = data.read(|state| state.location(Some(&at)).is_some_and(|d| d.info.is_some()));
+                    (!known).then(|| data.location_sync_info(Some(&at)))
+                });
+                if let Some(info) = info.await.map_err(|error| error.tui_message())? {
+                    info.await.map_err(|error| error.tui_message())?;
+                }
+                let project = remote.call(move |data| {
+                    data.read(|state| {
+                        state
+                            .location(Some(&location))
+                            .and_then(|d| d.info.as_ref())
+                            .map(|info| info.project.id.clone())
+                    })
+                });
+                project
+                    .await
+                    .map_err(|error| error.tui_message())?
+                    .ok_or_else(|| "Unable to determine current project".to_owned())?
+            };
             let input = WorktreeCreateInput { project_id: project, name: Some(name), ..WorktreeCreateInput::default() };
             let directory =
                 remote.client().worktree_create(&input).await.map_err(|error| error.tui_message())?.directory.0;

@@ -11,7 +11,9 @@ import { Database } from "@opencode/core/database/database"
 import { Project } from "@opencode/core/project"
 import { ProjectSchema } from "@opencode/core/project/schema"
 import { ProjectTable } from "@opencode/core/project/sql"
+import { SessionTable } from "@opencode/core/session/sql"
 import { AbsolutePath } from "@opencode/core/schema"
+import { Session } from "@opencode/schema/session"
 import { Hash } from "@opencode/util/hash"
 import { initGit } from "./fixture/git"
 import { countingSpawner } from "./fixture/spawn"
@@ -69,6 +71,62 @@ describe("Project.list", () => {
           time: { created: 2, updated: 2, active: 3 },
           sandboxes: [],
         },
+      ])
+    }),
+  )
+
+  it.live("excludes unregistered projects without sessions when requested", () =>
+    Effect.gen(function* () {
+      const tmp = yield* tmpdirScoped()
+      const db = (yield* Database.Service).db
+      const project = yield* Project.Service
+      const registered = yield* project.resolve(abs(tmp.path))
+      yield* db
+        .insert(ProjectTable)
+        .values({
+          id: Project.ID.make("automatic"),
+          worktree: abs("/automatic"),
+          sandboxes: [],
+          time_created: 1,
+          time_updated: 1,
+          time_active: 2,
+        })
+        .run()
+
+      const automatic = Project.ID.make("automatic")
+      const legacySession = Project.ID.make("legacy-session")
+      yield* db
+        .insert(ProjectTable)
+        .values({
+          id: legacySession,
+          worktree: abs("/legacy-session"),
+          sandboxes: [],
+          time_created: 1,
+          time_updated: 1,
+          time_active: 1,
+        })
+        .run()
+      yield* db
+        .insert(SessionTable)
+        .values({
+          id: Session.ID.make("ses_legacy"),
+          project_id: legacySession,
+          slug: "legacy",
+          directory: "/legacy-session",
+          version: "test",
+          time_created: 1,
+          time_updated: 1,
+        })
+        .run()
+
+      expect((yield* project.list({ includeUnregistered: false })).map((item) => item.id)).toEqual([
+        registered.id,
+        legacySession,
+      ])
+      expect((yield* project.list()).map((item) => item.id)).toEqual([
+        registered.id,
+        automatic,
+        legacySession,
       ])
     }),
   )

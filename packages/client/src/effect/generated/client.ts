@@ -463,7 +463,9 @@ const adaptGroupServer = (raw: RawClient["server.server"]) => ({
 
 const EndpointLocationGet = (raw: RawClient["server.location"]) => (input?: LocationGetInput) =>
   preserveEffect<LocationGetOutput>()(
-    raw["location.get"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
+    raw["location.get"]({ query: { location: input?.["location"], persist: input?.["persist"] } }).pipe(
+      Effect.mapError(mapClientError),
+    ),
   )
 
 const EndpointLocationReload = (raw: RawClient["server.location"]) => () =>

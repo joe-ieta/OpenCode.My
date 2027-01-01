@@ -98,7 +98,7 @@ where
                 Some(session) => Some(session.location.directory.0.clone()),
                 None => input.directory.clone(),
             };
-            resolve_location(client, directory).await.map_err(TargetError::Request)?
+            resolve_location(client, directory, false).await.map_err(TargetError::Request)?
         }
     };
     let prepared = prepare(Preparation {
@@ -149,7 +149,7 @@ async fn select_session(
     if !input.continue_latest {
         return Ok((None, None));
     }
-    let location = resolve_location(client, input.directory.clone()).await.map_err(TargetError::Request)?;
+    let location = resolve_location(client, input.directory.clone(), false).await.map_err(TargetError::Request)?;
     let Some(selected) = latest_session(client, &location).await.map_err(TargetError::Request)? else {
         return Ok((None, Some(location)));
     };
@@ -210,10 +210,12 @@ async fn latest_session(
 async fn resolve_location(
     client: &Client,
     directory: Option<String>,
+    persist: bool,
 ) -> Result<LocationPublicInfo, opencode_api::error::Error> {
     client
         .location_get(&LocationGetInput {
             location: directory.map(|directory| LocationQueryInput { directory: Some(directory) }),
+            persist: persist.then_some(true),
         })
         .await
 }
@@ -232,7 +234,7 @@ pub async fn create_worktree_location(
     directory: Option<String>,
     name: Option<String>,
 ) -> Result<WorktreeLocation, TargetError> {
-    let base = resolve_location(client, directory).await.map_err(TargetError::Request)?;
+    let base = resolve_location(client, directory, true).await.map_err(TargetError::Request)?;
     let created = client
         .worktree_create(&WorktreeCreateInput {
             project_id: base.project.id.clone(),
@@ -247,7 +249,7 @@ pub async fn create_worktree_location(
         return Ok(WorktreeLocation { directory: root.clone(), root });
     };
     let directory = format!("{}/{subfolder}", root.trim_end_matches('/'));
-    let directory = match resolve_location(client, Some(directory.clone())).await {
+    let directory = match resolve_location(client, Some(directory.clone()), false).await {
         Ok(_) => directory,
         Err(_) => root.clone(),
     };

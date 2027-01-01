@@ -2,7 +2,7 @@
 "server.info":{},
 "server.pair":{},
 "server.connect":{"code":"s0"},
-"location.get":{"location":{"directory":"s3"}},
+"location.get":{"location":{"directory":"s3"},"persist":true},
 "location.reload":{},
 "agent.list":{"location":{"directory":"s3"}},
 "agent.get":{"agentID":"s0","location":{"directory":"s3"}},

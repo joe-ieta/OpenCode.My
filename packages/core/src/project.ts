@@ -71,6 +71,7 @@ export const root = Effect.fn("Project.root")(
 
 export const ACTIVATE_INTERVAL = 60_000
 const SWEEP_INTERVAL = Duration.hours(1)
+const REGISTERED_PREFIX = "project.registered:"
 const Checkout = Schema.Struct({ root: ID, projectID: ID })
 
 export interface Options {
@@ -82,6 +83,11 @@ const Now = Context.Reference<() => number>("@opencode/Project/Now", { defaultVa
 export interface ListInput {
   /** Includes archived Projects when true. */
   readonly archived?: boolean
+  /**
+   * Includes Projects that were only resolved without a Session or explicit registration, such as rows
+   * created by older automatic discovery. Defaults to true.
+   */
+  readonly includeUnregistered?: boolean
 }
 
 export interface ResolveOptions {
@@ -181,6 +187,7 @@ const layer = Layer.effect(
             .pipe(Effect.orDie)
         : undefined
       yield* upsertProject(db, project).pipe(Effect.orDie)
+      yield* kv.set(REGISTERED_PREFIX + project.id, true)
       const unarchived = yield* db
         .update(ProjectTable)
         .set({ time_archived: null, time_updated: sql`${ProjectTable.time_updated}` })
@@ -333,7 +340,20 @@ const layer = Layer.effect(
         .orderBy(desc(ProjectTable.time_active), asc(ProjectTable.id))
         .all()
         .pipe(Effect.orDie)
-      return rows.map(fromRow)
+      if (input?.includeUnregistered !== false) return rows.map(fromRow)
+      const sessionProjects = new Set(
+        (yield* db
+          .selectDistinct({ projectID: SessionTable.project_id })
+          .from(SessionTable)
+          .all()
+          .pipe(Effect.orDie)).map((row) => row.projectID),
+      )
+      const registered = new Set(
+        (yield* KV.scanAll(kv, REGISTERED_PREFIX, 1000)).map((entry) =>
+          entry.key.slice(REGISTERED_PREFIX.length),
+        ),
+      )
+      return rows.filter((row) => sessionProjects.has(row.id) || registered.has(row.id)).map(fromRow)
     })
 
     const update = Effect.fn("Project.update")(function* (input: UpdateInput) {
@@ -625,7 +645,13 @@ export const sweepNode = makeGlobalNode({
           Effect.forkScoped,
         )
       yield* ProjectIcon.refreshStale(fs, database.db, kv, (row) =>
-        bus.publish(ProjectSchema.Event.Updated, fromRow(row)),
+        project.list({ includeUnregistered: false }).pipe(
+          Effect.flatMap((projects) =>
+            projects.some((item) => item.id === row.id)
+              ? bus.publish(ProjectSchema.Event.Updated, fromRow(row))
+              : Effect.void,
+          ),
+        ),
       ).pipe(Effect.ignoreCause({ log: "Error", message: "Project icon refresh failed" }), Effect.forkScoped)
     }),
   ),
