@@ -2,6 +2,19 @@
 
 二进制发行以 [GitHub Releases](https://github.com/joe-ieta/OpenCode.My/releases) 的完整资产为准。自 2026-11-02 起，所有平台仅使用本仓库 GitHub 的完整安装包与更新清单；旧镜像和分卷流程已停用。源码标签只证明提交已标记，不代表为该版本构建或上传了安装包。环境准备、构建和排障见 [发布环境与多架构构建](../KB/release-environment.md)。
 
+## 2027-01-01 · OpenCode My 2.5.1-my 0.2.16-rc Windows x64 本地测试版
+
+- 2027-01-01（Asia/Shanghai）在 Windows x64、Bun 1.4.4 下构建；安装包保留本地，未推送 tag、未创建远端 Release、未上传任何发布物。上游基线为 `2.5.1`（`upstream/dev@e63e5a4b3f`）。
+- 构建提交：`268012d339765a5c7b7902a837e5a80f2d5d27c0`（`fix(core): stop location reads from creating projects (#40)`），基于合并 PR #41（`4aa55c3ef7`）与 PR #42（`a170935e87`）后的 `origin/dev-my`。
+- 主要变化：合入 [PR #40](https://github.com/joe-ieta/OpenCode.My/pull/40)（Location 默认只读、显式工程登记、旧无会话自动工程过滤及 CLI/TUI worktree 登记，同时重新生成 OpenAPI、API skill 与 Rust 生成文件）、[PR #41](https://github.com/joe-ieta/OpenCode.My/pull/41)（桌面所有通道默认 Side bar；已有非 Side bar 布局的桌面配置首次启动显示一次性切换建议并打开 Session Go）与 [PR #42](https://github.com/joe-ieta/OpenCode.My/pull/42)（Session Go 悬浮按钮显示当前会话总轮数，包括空会话 `0`，改为右锚定对齐发送按钮）。
+- 验证：`bun install --frozen-lockfile`；`bun run check` 40/40；`bun script/lint-changed.ts 2f86cb3217` 0 problems；`packages/cli-rs` 的 `bun run check:drift` 通过（426.3 s，无生成文件或夹具变化）；构建脚本完成模型目录更新、Windows CLI 版本检查、模型目录冒烟与 Desktop CLI 冒烟。PR #40 的 GitHub `unit (linux)`、`cargo fmt --check` 与 `cargo clippy --locked --workspace --all-targets -- -D warnings` 通过；`cargo test` 仅在既有无关的 `opencode-tui` parity 场景 `E.13b/composer` 失败（`GET /api/session/ses_c3/message` 缺少 fixture 路由，待单独修复）。
+- 打包后 CLI 隔离冒烟：版本 `2.5.1-my-0.2.16-rc`、`/api/info` 200、无凭据 401、`/api/event` 收到 `server.connected`、stderr 空；通过。
+- 安装包 `opencode-desktop-win-x64.exe`：295,315,668 字节；SHA256 `afad14a1402850ab8d9109ad8b04fb173b4177cd99bb17507a6adf9e1ba95f0a`；`latest.yml` SHA512 `M1m/KDY1y3ThZvUueLIySOE06i4ig0YRuJpG5Ia0NdWw6s3tdVR1OY/mS7levO+w3Z9MNLAnUxXrXhjs7tHvTA==`，大小一致；`SHA256SUMS` 独立重算一致。
+- VersionInfo 为 `OpenCode My` / `2.5.1-my-0.2.16-rc`；ASAR 258,321,870 字节、内部版本 `2.5.1-my-0.2.16-rc`，SHA256 `496840dfb0a52bdc8f874e69c1951c0aab0651e88a1474be59966f4b12c94ced`；内置 CLI 299,673,088 字节、SHA256 `3efae58e1295a10b4785c695b24e4db9b7ffc54e7f2f8233b8595c200cbc3991`，版本 `opencode v2.5.1-my-0.2.16-rc`，`opencode-cli.version` 一致；`app-update.yml` 指向本 tag 的 GitHub 更新源（对应 Release 不存在，自动更新不可用）；安装包未签名。
+- 产物目录：`dist/releases/v2.5.1-my-0.2.16-rc/`，包含安装包、`latest.yml`、`SHA256SUMS`、`build.json`；均未提交到 Git。
+- 模型快照：`.cache/desktop-my/2.5.1-my-0.2.16-rc/models-catalog.json`，12,183,654 字节，SHA256 `a2e1996dbabde0c6df98989d14f4099defdf74917add77db0924c8826de850cf`，339 个 Provider、12,232 个模型。
+- 建议安装后人工复测：全新桌面配置是否直接进入 Side bar 且不弹升级建议；已有非 Side bar 布局升级后是否只提示一次并可切换并打开 Session Go；Session Go 悬浮按钮轮数（空会话 0、多轮刷新、右边缘对齐）与流式对话；文件选择器浏览/默认目录探测后 Side bar 与 Home 是否不再出现无会话工程；显式 Add project、创建 worktree、移动/导入会话的工程登记与展示；自定义 Provider 保存/pending 回读/测试/删除与模型选择器冷启动。
+
 ## 2026-12-17 · OpenCode My 2.5.1-my 0.2.12 正式版（官方 Electron 最后提交版本；含 PR #38）
 
 - 2026-12-17（Asia/Shanghai）发布为 GitHub 正式版（Latest，非预发布），仅更新 dev-my 桌面线，不涉及 oc-headless / qt-headless。标签 `v2.5.1-my-0.2.12` 指向源码提交 `a9fb40ea4a40bbabb7209ba5dc8ac96ca5f2a89c`；长期支持分支 `oc-v2.5.1-dev-my-lts` 已在发布前同步至同一提交。[GitHub 正式版](https://github.com/joe-ieta/OpenCode.My/releases/tag/v2.5.1-my-0.2.12)
