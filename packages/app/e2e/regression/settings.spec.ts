@@ -1,6 +1,16 @@
 import { expect, test, type Page } from "@playwright/test"
 import type { ConfigEntry, OpenCodeEvent, WorktreeDirectory } from "@opencode/client/promise"
-import { NO_PROVIDER, REMOTE_SERVER, SERVER, holdRoute, pageMessagesFrom, project, seed, session } from "../utils/app"
+import {
+  NO_PROVIDER,
+  REMOTE_SERVER,
+  SERVER,
+  holdRoute,
+  pageMessagesFrom,
+  project,
+  seed,
+  session,
+  sessionHref,
+} from "../utils/app"
 import { mockMissingLocation, mockOpenCodeServer } from "../utils/mock-server"
 import { mockRemoteServer, mockWorkspace, openSession, openSettings, type WorkspaceInput } from "../utils/workspace"
 import { CONSOLE_URL, consoleGateway, consoleSignIn } from "../utils/console"
@@ -3209,6 +3219,58 @@ test("a pairing code with several addresses keeps the first one that works with 
   await expect(editor).toBeHidden()
   await expect(settings.getByText(first, { exact: true })).toBeVisible()
   await expect(settings.getByText(second, { exact: true })).toHaveCount(0)
+})
+
+test("a fresh desktop profile starts in the Side bar without the upgrade suggestion", async ({ page }) => {
+  const active = { id: "ses_settings_fresh_desktop", title: "Fresh desktop session" }
+  await mockWorkspace(page, { name: "SettingsFreshDesktop", sessions: [active] })
+  await page.goto(
+    `/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER, path: sessionHref(active.id, "sidecar") })}`,
+  )
+
+  await expect(page.locator('[data-slot="vertical-tabs-sidebar"]')).toBeVisible({ timeout: APP_READY_TIMEOUT })
+  await expect(page.getByRole("dialog", { name: "Switch to the Side bar?", exact: true })).toHaveCount(0)
+})
+
+test("an upgraded desktop profile suggests the Side bar and opens Session Go once", async ({ page }) => {
+  const active = { id: "ses_settings_upgrade_desktop", title: "Upgraded desktop session" }
+  await mockWorkspace(page, {
+    name: "SettingsUpgradeDesktop",
+    sessions: [active],
+    seed: {
+      settings: { appearance: { tabLayout: "horizontal" } },
+      storage: { "opencode.global.dat:sidebar-suggestion": { seen: false } },
+    },
+  })
+  await page.goto(
+    `/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER, path: sessionHref(active.id, "sidecar") })}`,
+  )
+
+  const dialog = page.getByRole("dialog", { name: "Switch to the Side bar?", exact: true })
+  await expect(dialog).toBeVisible({ timeout: APP_READY_TIMEOUT })
+  // The modal hides the app behind it from role queries; wait for the session route to mount before accepting.
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable({ timeout: APP_READY_TIMEOUT })
+  await expect(page.locator('[data-slot="titlebar-tabs"]')).toBeVisible()
+
+  await dialog.getByRole("button", { name: "Switch to Side bar and open Session Go", exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.locator('[data-slot="vertical-tabs-sidebar"]')).toBeVisible()
+  await expect(page.locator('#review-panel [data-component="session-go-panel"]')).toBeVisible({
+    timeout: APP_READY_TIMEOUT,
+  })
+
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("settings.v3") ?? "{}").appearance?.tabLayout))
+    .toBe("sidebar")
+  await expect
+    .poll(() =>
+      page.evaluate(() => JSON.parse(localStorage.getItem("opencode.global.dat:sidebar-suggestion") ?? "{}").seen),
+    )
+    .toBe(true)
+
+  await page.reload()
+  await expect(page.locator('[data-slot="vertical-tabs-sidebar"]')).toBeVisible({ timeout: APP_READY_TIMEOUT })
+  await expect(dialog).toHaveCount(0)
 })
 
 test("the Side tabs interface mode switches to vertical tabs and survives reload", async ({ page }) => {

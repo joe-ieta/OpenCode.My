@@ -1702,6 +1702,11 @@ export const dict = {
   "settings.general.row.interfaceMode.side": "Side tabs",
   "settings.general.row.interfaceMode.inbox": "Inbox",
   "settings.general.row.interfaceMode.sidebar": "Side bar",
+  "settings.sidebarSuggestion.title": "Switch to the Side bar?",
+  "settings.sidebarSuggestion.description":
+    "The Side bar layout keeps your projects, sessions, and running work in one sidebar. Open Session Go to review this session's goals, decisions, and actions at a glance.",
+  "settings.sidebarSuggestion.confirm": "Switch to Side bar and open Session Go",
+  "settings.sidebarSuggestion.dismiss": "Not now",
   "settings.appearance.row.zoom.title": "Zoom",
   "settings.appearance.row.zoom.description": "Make text and controls larger across the app",
   "settings.appearance.row.reduceMotion.title": "Reduce motion",
