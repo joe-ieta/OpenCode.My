@@ -12,8 +12,8 @@ use tokio_util::sync::CancellationToken;
 
 use super::{Data, Remote, Task, Tasks};
 use crate::core::{
-    Asks, CatalogRead, Completion, Effect, Head, Info, Jobs, List, LocationRead, MessageRead, Projects, Restore, Shells,
-    Ticket,
+    Asks, CatalogRead, Completion, Effect, Head, Info, Jobs, List, LocationRead, MessageRead, Projects, Restore,
+    Shells, Ticket,
 };
 use crate::forms::GLOBAL;
 use crate::inbox::Admission;
