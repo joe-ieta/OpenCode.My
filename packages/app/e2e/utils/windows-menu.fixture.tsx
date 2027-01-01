@@ -21,6 +21,12 @@ export function mount(input: {
   const history = createMemoryHistory()
 
   if (input.path) history.set({ value: input.path, replace: true })
+  // A desktop fixture that already has saved settings stands for a returning profile whose upgrade suggestion was
+  // already handled; a test of the suggestion itself seeds its marker explicitly.
+  const suggestion = "opencode.global.dat:sidebar-suggestion"
+
+  if (localStorage.getItem("settings.v3") !== null && localStorage.getItem(suggestion) === null)
+    localStorage.setItem(suggestion, JSON.stringify({ seen: true }))
   render(() => {
     const [store, setStore] = createStore<{
       actions: string[]

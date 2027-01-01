@@ -414,14 +414,27 @@ export const defaultSettings: Settings = {
   },
 }
 
-/** Eligible desktop builds start in the Side bar when no valid layout has been saved. */
-export function defaultSettingsFor(platform: "web" | "desktop", experimentalSidebarDefault: boolean): Settings {
-  if (platform !== "desktop" || !experimentalSidebarDefault) return defaultSettings
+/** Desktop installs start in the Side bar when no valid layout has been saved. */
+export function defaultSettingsFor(platform: "web" | "desktop"): Settings {
+  if (platform !== "desktop") return defaultSettings
 
   return {
     ...defaultSettings,
     appearance: { ...defaultSettings.appearance, tabLayout: "sidebar" },
   }
+}
+
+/** Whether this launch should suggest the Side bar layout and opening Session Go. */
+export function shouldSuggestSidebar(input: {
+  platform: "web" | "desktop"
+  settingsWindow: boolean | undefined
+  seen: boolean
+  tabLayout: TabLayout
+  newNavigation: boolean
+}) {
+  if (input.platform !== "desktop" || input.settingsWindow || input.seen || input.newNavigation) return false
+
+  return input.tabLayout !== "sidebar"
 }
 
 function withFallback<T>(read: () => T | undefined, fallback: T) {
@@ -488,11 +501,7 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
     const [store, setStore, , ready] = persisted(
       { key: "settings.v3", sync: true },
       settingsPersistence,
-      // The desktop define is a boolean, but the app's shared env typing also accepts the raw string.
-      defaultSettingsFor(
-        platform.platform,
-        String(import.meta.env.OPENCODE_EXPERIMENTAL_DESKTOP_SIDEBAR_DEFAULT) === "true",
-      ),
+      defaultSettingsFor(platform.platform),
     )
 
     const prototypes = recentSessionsAvailable(platform.platform, import.meta.env.VITE_OPENCODE_CHANNEL)

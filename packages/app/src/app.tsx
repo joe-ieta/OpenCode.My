@@ -28,6 +28,7 @@ import { SessionTitleRegeneratorProvider } from "@/session/commands/regenerate-t
 import { LanguageProvider, UiI18nBridge, type Locale } from "@/runtime/i18n/language"
 import { ServerConnection, ServersProvider } from "@/runtime/server/registry"
 import { SettingsProvider } from "@/settings/model"
+import { SidebarSuggestion } from "@/settings/sidebar-suggestion"
 import { TabsProvider } from "@/shell/tabs/tabs"
 import { ErrorPage } from "@/shell/errors/error"
 import { AppRoutes, File, preloadRoute } from "@/shell/routes/routes"
@@ -125,6 +126,7 @@ export function AppInterface(props: {
                 {rootProps.children}
                 <VoiceOverlay />
               </VoiceProvider>
+              <SidebarSuggestion />
               <KeySequenceHint />
             </CommandProvider>
           </ProjectIconsProvider>

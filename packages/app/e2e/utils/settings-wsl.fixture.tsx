@@ -41,6 +41,12 @@ export function mount(input: {
   if (!root) throw new Error("Missing fixture root")
   const history = createMemoryHistory()
   history.set({ value: input.path ?? "/settings", replace: true, scroll: false })
+  // A desktop fixture that already has saved settings stands for a returning profile whose upgrade suggestion was
+  // already handled; a test of the suggestion itself seeds its marker explicitly.
+  const suggestion = "opencode.global.dat:sidebar-suggestion"
+
+  if (localStorage.getItem("settings.v3") !== null && localStorage.getItem(suggestion) === null)
+    localStorage.setItem(suggestion, JSON.stringify({ seen: true }))
   const endpoint = { url: input.wsl ?? input.server }
   const ready = () => ({ kind: "ready" as const, url: endpoint.url, password: null })
   const held = Promise.withResolvers<void>()

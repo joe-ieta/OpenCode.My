@@ -8,6 +8,7 @@ import {
   settingsPersistence,
   defaultSettings,
   defaultSettingsFor,
+  shouldSuggestSidebar,
   recentSessionsAvailable,
   resolveSidebarOrganize,
   newNavigationAvailable,
@@ -26,14 +27,11 @@ const decode = Schema.decodeUnknownSync(schema)
 const encode = Schema.encodeSync(schema)
 
 describe("initial settings", () => {
-  const load = (platform: "web" | "desktop", experimentalSidebarDefault = true) =>
-    Schema.decodeUnknownSync(
-      Persistence.withInitial(settingsPersistence, defaultSettingsFor(platform, experimentalSidebarDefault)),
-    )
+  const load = (platform: "web" | "desktop") =>
+    Schema.decodeUnknownSync(Persistence.withInitial(settingsPersistence, defaultSettingsFor(platform)))
 
-  test("only a desktop with the experiment enabled starts in the Side bar", () => {
+  test("a desktop starts in the Side bar while the web keeps Top tabs", () => {
     expect(load("desktop")({}).appearance.tabLayout).toBe("sidebar")
-    expect(load("desktop", false)({}).appearance.tabLayout).toBe("horizontal")
     expect(load("web")({}).appearance.tabLayout).toBe("horizontal")
   })
 
@@ -41,7 +39,6 @@ describe("initial settings", () => {
     "desktop keeps an explicitly saved %s layout",
     (tabLayout) => {
       expect(load("desktop")({ appearance: { tabLayout } }).appearance.tabLayout).toBe(tabLayout)
-      expect(load("desktop", false)({ appearance: { tabLayout } }).appearance.tabLayout).toBe(tabLayout)
       expect(load("web")({ appearance: { tabLayout } }).appearance.tabLayout).toBe(tabLayout)
     },
   )
@@ -55,8 +52,28 @@ describe("initial settings", () => {
 
   test("desktop uses the Side bar when a stored layout is invalid", () => {
     expect(load("desktop")({ appearance: { tabLayout: "diagonal" } }).appearance.tabLayout).toBe("sidebar")
-    expect(load("desktop", false)({ appearance: { tabLayout: "diagonal" } }).appearance.tabLayout).toBe("horizontal")
     expect(load("web")({ appearance: { tabLayout: "diagonal" } }).appearance.tabLayout).toBe("horizontal")
+  })
+})
+
+describe("sidebar upgrade suggestion", () => {
+  const base = {
+    platform: "desktop" as const,
+    settingsWindow: false,
+    seen: false,
+    tabLayout: "horizontal" as const,
+    newNavigation: false,
+  }
+
+  test("only an upgrade on a non-Side-bar desktop layout is suggested", () => {
+    expect(shouldSuggestSidebar(base)).toBe(true)
+    expect(shouldSuggestSidebar({ ...base, tabLayout: "vertical" })).toBe(true)
+    expect(shouldSuggestSidebar({ ...base, tabLayout: "inbox" })).toBe(true)
+    expect(shouldSuggestSidebar({ ...base, tabLayout: "sidebar" })).toBe(false)
+    expect(shouldSuggestSidebar({ ...base, seen: true })).toBe(false)
+    expect(shouldSuggestSidebar({ ...base, platform: "web" })).toBe(false)
+    expect(shouldSuggestSidebar({ ...base, settingsWindow: true })).toBe(false)
+    expect(shouldSuggestSidebar({ ...base, newNavigation: true })).toBe(false)
   })
 })
 
