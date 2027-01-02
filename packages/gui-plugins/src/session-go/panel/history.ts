@@ -19,6 +19,7 @@ export function createHistorySearch(input: {
   client: () => HistoryClient
   live: () => readonly ExtractionMessage[]
   graph: () => SessionGraph | undefined
+  onTurnCount?: (sessionID: string, count: number) => void
 }) {
   const [history, setHistory] = createSignal<SessionMessageInfo[]>([])
   const [status, setStatus] = createSignal<HistoryStatus>("idle")
@@ -86,6 +87,8 @@ export function createHistorySearch(input: {
   const loadTurns = async () => {
     if (turnStatus() === "loading" || !input.sessionID()) return
 
+    const sessionID = input.sessionID()
+
     turnController?.abort()
     const current = new AbortController()
     turnController = current
@@ -94,7 +97,7 @@ export function createHistorySearch(input: {
 
     try {
       const heads = await loadTurnHeads({
-        sessionID: input.sessionID(),
+        sessionID,
         client: input.client(),
         signal: current.signal,
       })
@@ -103,6 +106,7 @@ export function createHistorySearch(input: {
 
       setTurnHeads(heads)
       setTurnStatus("ready")
+      input.onTurnCount?.(sessionID, heads.length)
     } catch (cause) {
       if (turnController !== current) return
 

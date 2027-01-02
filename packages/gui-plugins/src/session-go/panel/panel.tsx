@@ -14,6 +14,7 @@ import { NextDecisionSection } from "./next-decision"
 import { SearchSection } from "./search"
 import { EmptyCard } from "./section"
 import { TimelineRail } from "./timeline-rail"
+import type { TurnCounts } from "../turn-count"
 import type { HistoryTurn } from "./history"
 import { formatTurnDuration, turnTimeFormat } from "./turn-format"
 
@@ -34,9 +35,11 @@ export default function SessionGoPanel(props: {
   chat?: { opened: boolean; toggle: () => void }
   /** Increments whenever the floating window opens; undefined in the side panel. */
   openToken?: number
+  /** Shared turn count cache; the floating button reads the count this panel's turn index publishes. */
+  turnCounts?: TurnCounts
 }) {
   const ctx = usePlugin<typeof SessionGo>()
-  const model = createSessionGoModel(() => props.session)
+  const model = createSessionGoModel(() => props.session, props.turnCounts)
 
   const [view, setView] = createStore<ViewState>({
     decisionFilter: "all",

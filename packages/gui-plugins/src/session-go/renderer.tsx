@@ -24,7 +24,9 @@ import type definition from "./index"
 import type { HistoryTurn } from "./panel/history"
 import { recentTurns } from "./panel/last-turn"
 import { formatTurnDuration } from "./panel/turn-format"
-import { loadTurnCount } from "./history-fetch"
+import { extractionMessages } from "./session-messages"
+import { sourceSettled } from "./session-signature"
+import { createTurnCounts, TURN_COUNT_SETTLE_MS } from "./turn-count"
 import { createGoChat } from "./chat-model"
 import { floatingLayout } from "./floating-layout"
 import { uuid } from "@opencode/util/uuid"
@@ -64,6 +66,49 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
 
       if (ctx.stores.settings.value.autoAnalyze) void SessionGoAuto.preload()
     }),
+  )
+
+  const turnCounts = createTurnCounts()
+
+  onCleanup(() => turnCounts.dispose())
+
+  // The floating button only reads this shared cache. Counts are filled after a routed session has settled and
+  // been quiet, off the session display path; the Session Go turn index publishes the same count when it loads.
+  createKeyed(
+    () => {
+      if (!enabled()) return undefined
+
+      const session = ctx.sessions.current()
+
+      if (!session?.id || !session.server.connected) return undefined
+
+      const messages = session.server.data.session.message.list(session.id)
+
+      if (!sourceSettled(extractionMessages(messages))) return undefined
+
+      return `${session.key}\u0000${session.id}\u0000${messages.length}\u0000${messages.at(-1)?.id ?? ""}`
+    },
+    (key) => {
+      if (key === undefined) return
+
+      const timer = setTimeout(() => {
+        const session = ctx.sessions.current()
+
+        if (!enabled() || !session?.id || !session.server.connected) return
+
+        const messages = session.server.data.session.message.list(session.id)
+
+        if (!sourceSettled(extractionMessages(messages))) return
+
+        turnCounts.ensure({
+          sessionID: session.id,
+          client: session.server.client,
+          revision: messages.length,
+        })
+      }, TURN_COUNT_SETTLE_MS)
+
+      onCleanup(() => clearTimeout(timer))
+    },
   )
 
   const open = (session = ctx.sessions.current()) => {
@@ -126,8 +171,6 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
     const [mounted, setMounted] = createSignal(false)
     const [openToken, setOpenToken] = createSignal(0)
     const [hintOpen, setHintOpen] = createSignal(false)
-    const [turnTotal, setTurnTotal] = createSignal<{ sessionID: string; count: number }>()
-    let turnTotalController: AbortController | undefined
 
     const recent = createMemo(() => {
       if (!hintOpen()) return []
@@ -137,11 +180,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
       return id ? recentTurns(props.session.server.data.session.message.list(id), 3) : []
     })
 
-    const turnCount = () => {
-      const value = turnTotal()
-
-      return value?.sessionID === props.session.id ? value.count : undefined
-    }
+    const turnCount = () => turnCounts.count(props.session.id)
 
     const total = () => {
       const count = turnCount()
@@ -149,42 +188,8 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
       return count !== undefined && count > 0 ? count : undefined
     }
 
-    const loadTotal = () => {
-      const id = props.session.id
-
-      if (!id) return
-      turnTotalController?.abort()
-      const controller = new AbortController()
-      turnTotalController = controller
-      void loadTurnCount({ sessionID: id, client: props.session.server.client, signal: controller.signal })
-        .then((count) => {
-          if (!controller.signal.aborted) setTurnTotal({ sessionID: id, count })
-        })
-        .catch(() => {
-          if (!controller.signal.aborted) setTurnTotal(undefined)
-        })
-    }
-
-    onCleanup(() => turnTotalController?.abort())
-
-    // Show the session's total turn count on the floating button, refreshing when the session or its messages change.
-    createKeyed(
-      () => {
-        const id = props.session.id
-
-        if (!id) return undefined
-
-        return `${id}\n${props.session.server.data.session.message.list(id).length}`
-      },
-      (key) => {
-        if (key !== undefined) loadTotal()
-      },
-    )
-
     const showHint = () => {
       setHintOpen(true)
-
-      if (turnTotal()?.sessionID !== props.session.id) loadTotal()
     }
 
     const hintTitle = () => {
@@ -488,6 +493,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
                     mobile={false}
                     dock={{ docked: !!docked(), toggle: docked() ? undock : dockHere }}
                     timeline
+                    turnCounts={turnCounts}
                     chat={{
                       opened: chatOpened(),
                       toggle: () => dispatchChat({ type: "toggle" }),
@@ -591,7 +597,11 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
         return (
           <div class="relative flex h-full min-h-0 flex-col overflow-hidden">
             <Suspense>
-              <SessionGoPanel session={input.session} mobile={panel.placement() === "mobile"} />
+              <SessionGoPanel
+                session={input.session}
+                mobile={panel.placement() === "mobile"}
+                turnCounts={turnCounts}
+              />
             </Suspense>
           </div>
         )

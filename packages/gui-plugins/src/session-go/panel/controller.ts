@@ -12,6 +12,7 @@ import {
   decisionSuperseded,
   migrateCommitmentLog,
 } from "../store-commitments"
+import type { TurnCounts } from "../turn-count"
 import type { CommitmentEvent, SourceRef } from "../types"
 import { createSessionGoData } from "./data"
 import { isActionable } from "./filters"
@@ -22,9 +23,9 @@ type AnalysisState = {
 }
 
 /** The panel read model: shared session data, manual facts, and one model analysis run at a time. */
-export function createSessionGoModel(session: () => MountedSession) {
+export function createSessionGoModel(session: () => MountedSession, turnCounts?: TurnCounts) {
   const ctx = usePlugin<typeof SessionGo>()
-  const data = createSessionGoData(session)
+  const data = createSessionGoData(session, turnCounts)
   const commitments = () => ctx.stores.commitments(session())
   const settings = data.settings
 

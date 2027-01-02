@@ -12,6 +12,7 @@ import { buildCandidateCache, graphFromCache } from "../store-candidate-cache"
 import { reconcileGraph } from "../store-reconcile"
 import type { L2ModelRef, L2Snapshot, L2Trigger } from "../types"
 import type { FactLink } from "./filters"
+import type { TurnCounts } from "../turn-count"
 import { createHistorySearch } from "./history"
 
 export type L2Preview = L2ScopeSlice & {
@@ -21,7 +22,7 @@ export type L2Preview = L2ScopeSlice & {
 }
 
 /** The reactive data layer shared by the panel and the automatic analysis trigger. */
-export function createSessionGoData(session: () => MountedSession) {
+export function createSessionGoData(session: () => MountedSession, turnCounts?: TurnCounts) {
   const ctx = usePlugin<typeof SessionGo>()
   const settings = () => ctx.stores.settings.value
   const candidates = () => ctx.stores.candidates(session())
@@ -170,6 +171,13 @@ export function createSessionGoData(session: () => MountedSession) {
     client: () => session().server.client,
     live: extraction,
     graph: reconciled,
+    onTurnCount: (sessionID, count) => {
+      const current = session()
+
+      if (!turnCounts || current.id !== sessionID) return
+
+      turnCounts.publish(sessionID, count, current.server.data.session.message.list(sessionID).length)
+    },
   })
 
   const modelRef = createMemo<L2ModelRef | undefined>(() => {
